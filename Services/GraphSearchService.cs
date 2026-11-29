@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using TenantEmailFinder.Models;
+
+namespace TenantEmailFinder.Services;
+
+public sealed class GraphSearchService
+{
+    private static readonly HttpClient Http = new();
+    private const string Base = "https://graph.microsoft.com/v1.0";
+
+    private readonly AuthService _auth;
+
+    public GraphSearchService(AuthService auth)
+    {
+        _auth = auth;
+    }
+
+    public async Task<List<SearchResultItem>> SearchAsync(string email, CancellationToken ct = default)
+    {
+        var token = await _auth.GetAccessTokenAsync();
+        var raw = email.Trim();
+        var e = ODataEscape(raw);
+        var smtpLower = ODataEscape("smtp:" + raw.ToLowerInvariant());
+        var smtpUpper = ODataEscape("SMTP:" + raw.ToLowerInvariant());
+
+        const string userSelect = "id,displayName,userPrincipalName,mail,proxyAddresses,otherMails,accountEnabled";
+        const string groupSelect = "id,displayName,mail,proxyAddresses";
+
+        var sink = new Dictionary<string, SearchResultItem>(StringComparer.OrdinalIgnoreCase);
+
+        await QueryAsync(
+            $"users?$filter=mail eq '{e}' or userPrincipalName eq '{e}'&$select={userSelect}&$top=50",
+            "User",
+            raw,
+            token,
+            useConsistency: false,
+            sink,
+            ct);
+
+        await QueryAsync(
+            $"users?$count=true&$filter=proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')&$select={userSelect}&$top=50",
+            "User",
+            raw,
+            token,
+            useConsistency: true,
+            sink,
+            ct);
+
+        await QueryAsync(
+            $"users?$count=true&$filter=otherMails/any(m:m eq '{e}')&$select={userSelect}&$top=50",
+            "User",
+            raw,
+            token,
+            useConsistency: true,
+            sink,
+            ct);
+
+        await QueryAsync(
+            $"groups?$filter=mail eq '{e}'&$select={groupSelect}&$top=50",
+            "Group",
+            raw,
+            token,
+            useConsistency: false,
+            sink,
+            ct);
+
+        await QueryAsync(
+            $"groups?$count=true&$filter=proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')&$select={groupSelect}&$top=50",
+            "Group",
+            raw,
+            token,
+            useConsistency: true,
+            sink,
+            ct);
+
+        return sink.Values.OrderBy(r => r.ObjectType).ThenBy(r => r.DisplayName).ToList();
+    }
+
+    private async Task QueryAsync(
+        string path,
+        string objectType,
+        string email,
+        string token,
+        bool useConsistency,
+        Dictionary<string, SearchResultItem> sink,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Base + "/" + path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (useConsistency)
+        {
+            request.Headers.Add("ConsistencyLevel", "eventual");
+        }
+
+        using var response = await Http.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        if (!document.RootElement.TryGetProperty("value", out var values))
+        {
+            return;
+        }
+
+        foreach (var item in values.EnumerateArray())
+        {
+            var id = item.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String
+                ? idProp.GetString() ?? string.Empty
+                : Guid.NewGuid().ToString();
+
+            var key = objectType + ":" + id;
+
+            var displayName = GetString(item, "displayName") ?? "(no display name)";
+            var userPrincipalName = GetString(item, "userPrincipalName");
+            var mail = GetString(item, "mail");
+            var account = userPrincipalName ?? mail ?? string.Empty;
+
+            var match = DetermineMatch(email, item, objectType);
+
+            if (sink.TryGetValue(key, out var existing))
+            {
+                if (IsPrimary(match) && !IsPrimary(existing.MatchedProperty))
+                {
+                    existing.MatchedProperty = match;
+                }
+                else if (!IsPrimary(match) && !IsPrimary(existing.MatchedProperty) && !existing.MatchedProperty.Contains(match))
+                {
+                    existing.MatchedProperty += ", " + match;
+                }
+            }
+            else
+            {
+                sink[key] = new SearchResultItem
+                {
+                    ObjectType = objectType,
+                    DisplayName = displayName,
+                    Account = account,
+                    ObjectId = id,
+                    MatchedProperty = match
+                };
+            }
+        }
+    }
+
+    private static string DetermineMatch(string email, JsonElement item, string objectType)
+    {
+        var mail = GetString(item, "mail");
+        if (mail is not null && string.Equals(mail, email, StringComparison.OrdinalIgnoreCase))
+        {
+            return objectType == "Group" ? "Primary (group mail)" : "Primary mail";
+        }
+
+        var upn = GetString(item, "userPrincipalName");
+        if (upn is not null && string.Equals(upn, email, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Primary UPN";
+        }
+
+        var hasPrimaryProxy = false;
+        var hasAliasProxy = false;
+        if (item.TryGetProperty("proxyAddresses", out var proxies) && proxies.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var proxy in proxies.EnumerateArray())
+            {
+                if (proxy.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                var value = proxy.GetString() ?? string.Empty;
+                var colon = value.IndexOf(':');
+                if (colon < 0)
+                {
+                    continue;
+                }
+
+                var prefix = value.Substring(0, colon);
+                var address = value.Substring(colon + 1);
+                if (!string.Equals(address, email, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (prefix == "SMTP")
+                {
+                    hasPrimaryProxy = true;
+                }
+                else if (prefix.Equals("smtp", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasAliasProxy = true;
+                }
+            }
+        }
+
+        var hasOtherMail = false;
+        if (item.TryGetProperty("otherMails", out var others) && others.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var other in others.EnumerateArray())
+            {
+                if (other.ValueKind == JsonValueKind.String && string.Equals(other.GetString(), email, StringComparison.OrdinalIgnoreCase))
+                {
+                    hasOtherMail = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasPrimaryProxy)
+        {
+            return "Primary (proxy SMTP)";
+        }
+        if (hasAliasProxy)
+        {
+            return "Alias (proxy smtp)";
+        }
+        if (hasOtherMail)
+        {
+            return "Alias (otherMails)";
+        }
+
+        return "Matched";
+    }
+
+    private static bool IsPrimary(string match) => match.StartsWith("Primary", StringComparison.OrdinalIgnoreCase);
+
+    private static string? GetString(JsonElement item, string name)
+    {
+        if (item.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            return prop.GetString();
+        }
+
+        return null;
+    }
+
+    private static string ODataEscape(string value) => value.Replace("'", "''");
+}

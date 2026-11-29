@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>TenantEmailFinder</RootNamespace>
+    <AssemblyName>TenantEmailFinderWpf</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Models/*.cs" />
+    <Compile Include="../Services/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.*" />
+    <PackageReference Include="WPF-UI" Version="4.*" />
+  </ItemGroup>
+</Project>
