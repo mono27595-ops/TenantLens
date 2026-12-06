@@ -1,6 +1,6 @@
 # Tenant Lens
 
-A Windows desktop app (WinUI 3, .NET 8) for looking things up in a Microsoft 365 / Entra ID tenant. It only reads data.
+A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
 
 | Tab | What it does |
 | --- | --- |
