@@ -136,9 +136,8 @@
 
                         <!-- Empty state -->
                         <StackPanel x:Name="EmptyResultsPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed">
-                            <FontIcon Glyph="&#xE8B6;" FontSize="48" Foreground="{ThemeResource TextFillColorDisabledBrush}" />
-                            <TextBlock Text="No results yet" FontFamily="Segoe UI Variable Text" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Enter an email address and search." FontFamily="Segoe UI Variable Text" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="300" />
+                            <TextBlock Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Enter an email address to see which users and groups use it as a primary address or alias." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -147,7 +146,6 @@
             <!-- Intune assignments tab -->
             <Grid x:Name="IntunePanel" Grid.Row="3" RowSpacing="16" Visibility="Collapsed">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -162,20 +160,22 @@
                     <Button x:Name="IntuneSearchButton" Grid.Column="1" Content="Search" Click="IntuneSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" MinWidth="100" />
                 </Grid>
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" MinHeight="24">
-                    <ProgressRing x:Name="IntuneProgress" Width="16" Height="16" IsActive="False" />
-                    <TextBlock x:Name="IntuneStatusText" VerticalAlignment="Center" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- Status and warning. A closed warning is collapsed so it adds no spacing. -->
+                <StackPanel Grid.Row="1" Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="24">
+                        <ProgressRing x:Name="IntuneProgress" Width="16" Height="16" IsActive="False" />
+                        <TextBlock x:Name="IntuneStatusText" VerticalAlignment="Center" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <InfoBar x:Name="IntuneWarning" Severity="Warning" IsOpen="False" Visibility="{x:Bind IntuneWarning.IsOpen, Mode=OneWay}">
+                        <InfoBar.Content>
+                            <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
+                                <TextBlock x:Name="IntuneWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                        </InfoBar.Content>
+                    </InfoBar>
                 </StackPanel>
 
-                <InfoBar x:Name="IntuneWarning" Grid.Row="2" Severity="Warning" IsOpen="False">
-                    <InfoBar.Content>
-                        <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
-                            <TextBlock x:Name="IntuneWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
-                        </ScrollViewer>
-                    </InfoBar.Content>
-                </InfoBar>
-
-                <Border Grid.Row="3" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                     <Grid RowSpacing="8" Margin="12">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
