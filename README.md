@@ -21,7 +21,7 @@ Requires Windows 10 1809 or later (x64), the .NET 8 SDK (8.0.428 or a later 8.0.
 dotnet run --project TenantLens.csproj
 ```
 
-Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` after the first search. Sign-in opens in the browser.
+Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` after the first search. Sign-in opens in a Windows account window.
 
 ## Intune assignments
 

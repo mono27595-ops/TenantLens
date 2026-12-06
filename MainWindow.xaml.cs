@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
     private readonly ObservableCollection<SearchResultItem> _results = new();
     private readonly ObservableCollection<IntuneAssignmentItem> _intuneResults = new();
     private readonly AppConfig _config = AppConfig.Load();
-    private readonly AuthService _auth = new();
+    private readonly AuthService _auth;
 
     private const int MinWidth = 560;
     private const int MaxWidth = 1400;
@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _auth = new AuthService(() => WinRT.Interop.WindowNative.GetWindowHandle(this));
         ResultsList.ItemsSource = _results;
         IntuneResultsList.ItemsSource = _intuneResults;
         TenantIdBox.Text = _config.TenantId ?? string.Empty;

@@ -2,7 +2,7 @@
 
 How to prepare a Microsoft Entra ID tenant for Tenant Lens, with access limited to the people who need it.
 
-The app signs users in through the browser and uses **delegated** permissions, so it can only read what both the app and the signed-in user are allowed to read. It needs no client secret or certificate. Do not create one.
+The app signs users in through the Windows account broker (Web Account Manager, WAM) and uses **delegated** permissions, so it can only read what both the app and the signed-in user are allowed to read. It needs no client secret or certificate. Do not create one.
 
 Menu names in the admin centers can change slightly over time.
 
@@ -25,11 +25,28 @@ Preferably, add accounts that have no other admin roles. Roles add up, so a read
 
 1. Go to **App registrations > New registration** and enter a name, for example `Tenant Lens`.
 2. Under **Supported account types**, choose the single-tenant option (this organization only).
-3. Under **Redirect URI**, choose **Public client/native (mobile & desktop)** and enter `http://localhost`.
-4. Select **Register**, then copy the **Application (client) ID** and **Directory (tenant) ID** from the overview page. You enter them in Tenant Lens.
-5. Open **Authentication** and check that:
-   - `http://localhost` is the only redirect URI
-   - **Allow public client flows** is set to **No**. This blocks device code sign-in, which is often used in phishing. Tenant Lens does not need it.
+3. Leave **Redirect URI** empty and select **Register**.
+4. Copy the **Application (client) ID** and **Directory (tenant) ID** from the overview page. You enter them in Tenant Lens.
+5. Open **Authentication**. On the **Redirect URI configuration** tab, select **Add Redirect URI**, choose **Mobile and desktop applications** and enter this custom redirect URI, with your own client ID at the end:
+
+   ```
+   ms-appx-web://microsoft.aad.brokerplugin/<client ID>
+   ```
+
+   It must be the only redirect URI in the list.
+6. On the **Supported accounts** tab, check that only your organization is allowed (single tenant).
+7. On the **Settings** tab, set **Allow public client flows** to **No** (off) and save. This blocks device code sign-in, which is often used in phishing. Tenant Lens does not need it.
+
+In the older version of the Authentication page, the same settings are on one page without tabs.
+
+### Upgrading from browser sign-in
+
+Earlier versions of Tenant Lens signed in through the browser and used the redirect URI `http://localhost`. To move an existing app registration to Windows sign-in:
+
+1. Add the `ms-appx-web://` redirect URI as described above, and keep `http://localhost` for now.
+2. Update Tenant Lens and run a search on each tab you use. A Windows account window should open instead of the browser.
+3. When everyone has the new version, select `http://localhost` in the list and delete it. Earlier versions can no longer sign in after this.
+4. Restart Tenant Lens and search again to confirm that sign-in still works.
 
 ## 2. Add the permissions
 
@@ -87,7 +104,7 @@ Then:
 5. Set the policy to **Report-only** and create it.
 6. After a few days of normal use, check the **Report-only** results in the sign-in logs. If they are as expected, turn the policy **On**.
 
-Sign-in opens in the default browser, which must be able to prove that the device is compliant. Microsoft Edge with a work profile can do this; other browsers may need extra setup.
+Tenant Lens signs in through Windows, which can prove that the device is compliant if it is joined to or registered with your tenant. No browser setup is needed for the app.
 
 ## 6. Check the setup
 
@@ -102,9 +119,9 @@ If something does not work:
 
 | Problem | What to check |
 | --- | --- |
-| The browser asks for admin approval | Admin consent is missing for a permission (step 2) |
+| Sign-in asks for admin approval | Admin consent is missing for a permission (step 2) |
 | `AADSTS50105` for someone who should have access | They are not a direct member of the assigned group (step 3) |
-| `AADSTS50011` | The redirect URI is not `http://localhost`, or is under the wrong platform (step 1) |
+| `AADSTS50011` | The `ms-appx-web://` redirect URI is missing, has the wrong client ID or is under the wrong platform (step 1) |
 | "Could not be read" warnings or missing Intune items | The Intune role, scope groups or scope tags (step 4). If Read Only Operator does not cover an area, use a custom read-only role |
 
 ## Keep it secure
