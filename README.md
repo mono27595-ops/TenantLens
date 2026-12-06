@@ -27,7 +27,12 @@ This creates the app in `dist\TenantLens` (about 11 MB).
 
 ## Run
 
-1. Install the Windows App Runtime 1.8 (x64) if the PC does not have it.
+1. Install the Windows App Runtime 1.8 (x64) if the PC does not have it:
+
+   ```
+   winget install -e --id Microsoft.WindowsAppRuntime.1.8
+   ```
+
 2. Open `dist\TenantLens\TenantLens.exe`.
 3. Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` when you search.
 4. Run a search. The first one opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows.
