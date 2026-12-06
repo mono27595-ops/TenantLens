@@ -22,7 +22,8 @@ try {
 
     Clear-Release
     if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
-    dotnet build $project -c Release -o $dist
+    # No debug symbols: they are not needed to run the app and contain paths from this PC.
+    dotnet build $project -c Release -p:DebugType=none -o $dist
     if ($LASTEXITCODE -ne 0) { throw 'The Release build failed.' }
 
     foreach ($file in 'Microsoft.Windows.SDK.NET.dll', 'Microsoft.WinUI.dll') {
