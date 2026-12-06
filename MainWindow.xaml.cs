@@ -6,13 +6,13 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using TenantEmailFinder.Models;
-using TenantEmailFinder.Services;
+using TenantLens.Models;
+using TenantLens.Services;
 using Windows.Graphics;
 using Windows.Graphics.Display;
 using Windows.System;
 
-namespace TenantEmailFinder;
+namespace TenantLens;
 
 public sealed partial class MainWindow : Window
 {

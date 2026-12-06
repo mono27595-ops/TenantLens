@@ -1,9 +1,9 @@
 <ui:FluentWindow
-    x:Class="TenantEmailFinder.MainWindow"
+    x:Class="TenantLens.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="Tenant Email Finder"
+    Title="Tenant Lens"
     Height="760"
     Width="1140"
     WindowStartupLocation="CenterScreen"
@@ -24,7 +24,7 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,20">
-            <TextBlock Text="Tenant Email Finder" FontSize="30" FontWeight="Medium" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Tenant Lens" FontSize="30" FontWeight="Medium" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
             <TextBlock
                 Text="Search your Microsoft 365 / Entra ID tenant for an email address used as a primary address or alias."
                 Margin="0,6,0,0"

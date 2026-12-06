@@ -1,4 +1,4 @@
-namespace TenantEmailFinder.Models;
+namespace TenantLens.Models;
 
 public class SearchResultItem
 {

@@ -1,4 +1,4 @@
-# Tenant Email Finder
+# Tenant Lens
 
 A Windows desktop app (WinUI 3, .NET 8) for looking things up in a Microsoft 365 / Entra ID tenant. It only reads data.
 
@@ -31,10 +31,10 @@ For the Intune tab, the signed-in account also needs an Intune role that can vie
 Requires Windows 10 1809 or later (x64), the .NET 8 SDK (8.0.428 or a later 8.0.4xx patch) and the Windows App Runtime 1.8.
 
 ```
-dotnet run --project TenantEmailFinder.csproj
+dotnet run --project TenantLens.csproj
 ```
 
-Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantEmailFinder\config.json` after the first search. Sign-in opens in the browser.
+Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` after the first search. Sign-in opens in the browser.
 
 ## Intune assignments
 
@@ -53,4 +53,4 @@ Limitations:
 - `MainWindow.xaml`, `MainWindow.xaml.cs`: user interface
 - `Services/`: sign-in, saved settings and Microsoft Graph queries
 - `Models/`: result rows
-- `TenantEmailFinder.WPF/`: earlier WPF version, without the Intune tab
+- `TenantLens.WPF/`: earlier WPF version, without the Intune tab

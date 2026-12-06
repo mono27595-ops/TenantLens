@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-    <RootNamespace>TenantEmailFinder</RootNamespace>
+    <RootNamespace>TenantLens</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
@@ -12,11 +12,11 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="TenantEmailFinder.WPF\**" />
-    <Page Remove="TenantEmailFinder.WPF\**" />
-    <None Remove="TenantEmailFinder.WPF\**" />
-    <ApplicationDefinition Remove="TenantEmailFinder.WPF\**" />
-    <Content Remove="TenantEmailFinder.WPF\**" />
+    <Compile Remove="TenantLens.WPF\**" />
+    <Page Remove="TenantLens.WPF\**" />
+    <None Remove="TenantLens.WPF\**" />
+    <ApplicationDefinition Remove="TenantLens.WPF\**" />
+    <Content Remove="TenantLens.WPF\**" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />

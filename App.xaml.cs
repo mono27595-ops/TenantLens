@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 
-namespace TenantEmailFinder;
+namespace TenantLens;
 
 public partial class App : Application
 {

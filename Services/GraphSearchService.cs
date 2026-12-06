@@ -6,9 +6,9 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using TenantEmailFinder.Models;
+using TenantLens.Models;
 
-namespace TenantEmailFinder.Services;
+namespace TenantLens.Services;
 
 public sealed class GraphSearchService
 {

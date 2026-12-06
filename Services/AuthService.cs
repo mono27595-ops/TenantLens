@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Identity.Client;
 
-namespace TenantEmailFinder.Services;
+namespace TenantLens.Services;
 
 public sealed class AuthService
 {

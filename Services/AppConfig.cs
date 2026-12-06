@@ -2,22 +2,29 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace TenantEmailFinder.Services;
+namespace TenantLens.Services;
 
 public sealed class AppConfig
 {
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
 
-    private static string PathFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TenantEmailFinder", "config.json");
+    private static string PathFile => ConfigPath("TenantLens");
+
+    // Settings saved before the app was renamed; read until the first save under the new name.
+    private static string LegacyPathFile => ConfigPath("TenantEmailFinder");
+
+    private static string ConfigPath(string folder) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, "config.json");
 
     public static AppConfig Load()
     {
         try
         {
-            if (File.Exists(PathFile))
+            var path = File.Exists(PathFile) ? PathFile : LegacyPathFile;
+            if (File.Exists(path))
             {
-                var json = File.ReadAllText(PathFile);
+                var json = File.ReadAllText(path);
                 return JsonSerializer.Deserialize<AppConfig>(json) ?? new AppConfig();
             }
         }

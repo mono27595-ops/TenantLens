@@ -1,7 +1,7 @@
 using System.Windows;
 using Wpf.Ui.Appearance;
 
-namespace TenantEmailFinder;
+namespace TenantLens;
 
 public partial class App : Application
 {

@@ -3,11 +3,11 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using TenantEmailFinder.Models;
-using TenantEmailFinder.Services;
+using TenantLens.Models;
+using TenantLens.Services;
 using Wpf.Ui.Controls;
 
-namespace TenantEmailFinder;
+namespace TenantLens;
 
 public partial class MainWindow : FluentWindow
 {
