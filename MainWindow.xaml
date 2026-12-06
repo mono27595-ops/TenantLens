@@ -31,14 +31,13 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
                 <!-- Header -->
                 <StackPanel Grid.Row="0" Spacing="4" Margin="0,4,0,0">
                     <TextBlock Text="Tenant Email Finder" FontFamily="Segoe UI Variable Display" FontSize="28" FontWeight="SemiBold" />
-                    <TextBlock Text="Search a Microsoft 365 / Entra ID tenant for an email address used as a primary address or alias." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Search a Microsoft 365 / Entra ID tenant for an email address used as a primary address or alias, or list the Intune assignments of a security group." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <!-- Connection settings card -->
@@ -60,8 +59,21 @@
                     </StackPanel>
                 </Border>
 
+            <SelectorBar x:Name="Tabs" Grid.Row="2" SelectionChanged="Tabs_SelectionChanged">
+                <SelectorBarItem x:Name="EmailTab" Text="Email search" IsSelected="True" />
+                <SelectorBarItem x:Name="IntuneTab" Text="Intune assignments" />
+            </SelectorBar>
+
+            <!-- Email search tab -->
+            <Grid x:Name="EmailPanel" Grid.Row="3" RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
                 <!-- Search row -->
-                <Grid Grid.Row="2" ColumnSpacing="8">
+                <Grid Grid.Row="0" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -71,13 +83,13 @@
                 </Grid>
 
                 <!-- Status -->
-                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" MinHeight="24">
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" MinHeight="24">
                     <ProgressRing x:Name="Progress" Width="16" Height="16" IsActive="False" />
                     <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontFamily="Segoe UI Variable Text" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <!-- Results card -->
-                <Border Grid.Row="4" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                     <Grid RowSpacing="8" Margin="12">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -130,7 +142,93 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+            </Grid>
 
+            <!-- Intune assignments tab -->
+            <Grid x:Name="IntunePanel" Grid.Row="3" RowSpacing="16" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="GroupBox" PlaceholderText="security group name, e.g. SG-Intune-Pilot" KeyDown="GroupBox_KeyDown" FontSize="14" />
+                    <Button x:Name="IntuneSearchButton" Grid.Column="1" Content="Search" Click="IntuneSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" MinWidth="100" />
+                </Grid>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" MinHeight="24">
+                    <ProgressRing x:Name="IntuneProgress" Width="16" Height="16" IsActive="False" />
+                    <TextBlock x:Name="IntuneStatusText" VerticalAlignment="Center" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+
+                <InfoBar x:Name="IntuneWarning" Grid.Row="2" Severity="Warning" IsOpen="False">
+                    <InfoBar.Content>
+                        <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
+                            <TextBlock x:Name="IntuneWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
+                        </ScrollViewer>
+                    </InfoBar.Content>
+                </InfoBar>
+
+                <Border Grid.Row="3" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid RowSpacing="8" Margin="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid ColumnSpacing="12" Margin="16,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="220" />
+                                    <ColumnDefinition Width="270" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Type" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="1" Text="Name" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="2" Text="Assignment" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="3" Text="Group ID" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="IntuneResultsList" Grid.Row="1" SelectionMode="Single" ItemContainerTransitions="{x:Null}" Visibility="Collapsed">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="16,0" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="220" />
+                                    <ColumnDefinition Width="270" />
+                                </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Category}" ToolTipService.ToolTip="{Binding Category}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Assignment}" ToolTipService.ToolTip="{Binding Assignment}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="3" Text="{Binding GroupId}" ToolTipService.ToolTip="{Binding GroupId}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                        <StackPanel x:Name="IntuneEmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="IntuneEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="IntuneEmptyDetail" Text="Enter a security group name to see which Intune apps, policies and scripts are assigned to it." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </Window>
