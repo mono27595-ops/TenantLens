@@ -18,7 +18,6 @@ public sealed partial class MainWindow : Window
 {
     private readonly ObservableCollection<SearchResultItem> _results = new();
     private readonly ObservableCollection<IntuneAssignmentItem> _intuneResults = new();
-    private readonly AppConfig _config = AppConfig.Load();
     private readonly AuthService _auth;
 
     private const int MinWidth = 560;
@@ -32,8 +31,6 @@ public sealed partial class MainWindow : Window
         _auth = new AuthService(() => WinRT.Interop.WindowNative.GetWindowHandle(this));
         ResultsList.ItemsSource = _results;
         IntuneResultsList.ItemsSource = _intuneResults;
-        TenantIdBox.Text = _config.TenantId ?? string.Empty;
-        ClientIdBox.Text = _config.ClientId ?? string.Empty;
         UpdateEmptyState();
         ConfigureWindow();
     }
@@ -113,10 +110,6 @@ public sealed partial class MainWindow : Window
             SetStatus("Fill in Tenant ID and Client ID first.");
             return;
         }
-
-        _config.TenantId = tenant;
-        _config.ClientId = client;
-        _config.Save();
 
         SetBusy(true, "Authenticating and searching tenant...");
         try
@@ -201,10 +194,6 @@ public sealed partial class MainWindow : Window
             IntuneStatusText.Text = "Fill in Tenant ID and Client ID first.";
             return;
         }
-
-        _config.TenantId = tenant;
-        _config.ClientId = client;
-        _config.Save();
 
         _intuneResults.Clear();
         IntuneWarning.IsOpen = false;

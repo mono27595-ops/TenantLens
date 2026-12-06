@@ -34,7 +34,7 @@ This creates the app in `dist\TenantLens` (about 11 MB).
    ```
 
 2. Open `dist\TenantLens\TenantLens.exe`.
-3. Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` when you search.
+3. Enter the Tenant ID and Client ID of the app registration. They are not saved, so enter them each time you start the app.
 4. Run a search. The first one opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows.
 
 The app keeps the sign-in only until it is closed, so restart it to switch accounts.
@@ -71,7 +71,7 @@ This also needs the Windows App Runtime 1.8. The build is about 40 MB because it
 ### Project layout
 
 - `MainWindow.xaml`, `MainWindow.xaml.cs`: user interface
-- `Services/`: sign-in, saved settings and Microsoft Graph queries
+- `Services/`: sign-in and Microsoft Graph queries
 - `Models/`: result rows
 - `docs/`: Entra ID setup guide
 - `build-small.ps1`: builds the small copy in `dist/`

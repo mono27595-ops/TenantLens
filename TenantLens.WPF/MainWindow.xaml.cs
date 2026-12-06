@@ -12,7 +12,6 @@ namespace TenantLens;
 public partial class MainWindow : FluentWindow
 {
     private readonly ObservableCollection<SearchResultItem> _results = new();
-    private readonly AppConfig _config = AppConfig.Load();
     private readonly AuthService _auth;
 
     public MainWindow()
@@ -20,8 +19,6 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         _auth = new AuthService(() => new System.Windows.Interop.WindowInteropHelper(this).Handle);
         ResultsList.ItemsSource = _results;
-        TenantIdBox.Text = _config.TenantId ?? string.Empty;
-        ClientIdBox.Text = _config.ClientId ?? string.Empty;
         UpdateEmptyState();
     }
 
@@ -56,10 +53,6 @@ public partial class MainWindow : FluentWindow
             SetStatus("Fill in Tenant ID and Client ID first.");
             return;
         }
-
-        _config.TenantId = tenant;
-        _config.ClientId = client;
-        _config.Save();
 
         SetBusy(true, "Authenticating and searching tenant...");
         try
