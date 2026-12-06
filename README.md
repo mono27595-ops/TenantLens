@@ -9,22 +9,9 @@ A Windows desktop app (WinUI 3, .NET 8) for looking things up in a Microsoft 365
 
 ## Setup
 
-Create an app registration in the Microsoft Entra admin center:
+Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with delegated, read-only Microsoft Graph permissions and no client secret. The Intune tab also needs an Intune role that can view the items.
 
-1. Under **Authentication**, add the platform **Mobile and desktop applications** with the redirect URI `http://localhost`.
-2. Under **API permissions**, add these **delegated** Microsoft Graph permissions and grant admin consent:
-
-| Permission | Email search | Intune assignments |
-| --- | :---: | :---: |
-| `User.Read.All` | ✔ | |
-| `Directory.Read.All` | ✔ | |
-| `Group.Read.All` | ✔ | ✔ |
-| `DeviceManagementApps.Read.All` | | ✔ |
-| `DeviceManagementConfiguration.Read.All` | | ✔ |
-| `DeviceManagementScripts.Read.All` | | ✔ |
-| `DeviceManagementServiceConfig.Read.All` | | ✔ |
-
-For the Intune tab, the signed-in account also needs an Intune role that can view these items.
+Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit who can sign in.
 
 ## Run
 
