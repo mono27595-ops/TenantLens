@@ -13,31 +13,30 @@ Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with de
 
 Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit who can sign in.
 
-## Run
+## Build the app
 
-Requires Windows 10 1809 or later (x64), the .NET 8 SDK (8.0.428 or a later 8.0.4xx patch) and the Windows App Runtime 1.8.
+The repository contains only the source code, so build `TenantLens.exe` once before you use it. You need Windows 10 1809 or later (x64) and the .NET 8 SDK (8.0.428 or a later 8.0.4xx patch).
 
-```
-dotnet run --project TenantLens.csproj
-```
-
-Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` after the first search.
-
-### Sign-in
-
-The first search opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows. The app keeps the sign-in only until it is closed, so restart it to switch accounts.
-
-## Build a copy to share
+In the project folder, run:
 
 ```
 powershell -ExecutionPolicy Bypass -File build-small.ps1
 ```
 
-This creates the app in `dist\TenantLens` (about 11 MB, compared with about 40 MB for a normal build). Share the whole folder, not just the `.exe`. The other PC needs Windows 10 1809 or later (x64), the .NET 8 Runtime and the Windows App Runtime 1.8, but not the SDK.
+This creates the app in `dist\TenantLens` (about 11 MB).
 
-- Run the script again after every code or package change, then test a search on each tab. It removes the parts of the Windows libraries that the current code does not use, so do not copy its files into another build.
-- Do not share the output of a plain `dotnet publish`. It leaves out files the interface needs, and the app closes at startup.
-- The app is not code-signed, so Windows may show a warning on other PCs.
+## Run
+
+1. Install the Windows App Runtime 1.8 (x64) if the PC does not have it.
+2. Open `dist\TenantLens\TenantLens.exe`.
+3. Enter the Tenant ID and Client ID of the app registration. They are saved in `%LOCALAPPDATA%\TenantLens\config.json` when you search.
+4. Run a search. The first one opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows.
+
+The app keeps the sign-in only until it is closed, so restart it to switch accounts.
+
+### Use it on another PC
+
+Copy the whole `dist\TenantLens` folder, not just the `.exe`. The other PC needs Windows 10 1809 or later (x64), the .NET 8 Runtime (x64) and the Windows App Runtime 1.8 (x64), but not the SDK. The app is not code-signed, so Windows may show a warning.
 
 ## Intune assignments
 
@@ -51,7 +50,20 @@ Limitations:
 - The tab uses the Microsoft Graph **beta** API, which can change, because several Intune item types are not available in v1.0.
 - If an area cannot be read, a warning names it and the remaining results are still shown.
 
-## Project layout
+## Development
+
+To build and start the app directly from the source code, without creating the `dist` folder:
+
+```
+dotnet run --project TenantLens.csproj
+```
+
+This also needs the Windows App Runtime 1.8. The build is about 40 MB because it contains the full Windows libraries.
+
+- Close the app and run `build-small.ps1` again after every code or package change, then test a search on each tab. The script removes the parts of the Windows libraries that the current code does not use, so do not copy its files into another build.
+- Do not share the output of a plain `dotnet publish`. It leaves out files the interface needs, and the app closes at startup.
+
+### Project layout
 
 - `MainWindow.xaml`, `MainWindow.xaml.cs`: user interface
 - `Services/`: sign-in, saved settings and Microsoft Graph queries
