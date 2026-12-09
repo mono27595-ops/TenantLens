@@ -15,158 +15,171 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Title bar drag region -->
-        <Grid x:Name="TitleBarArea" Grid.Row="0" VerticalAlignment="Stretch">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" Spacing="12">
-                <Border Width="20" Height="20" CornerRadius="4" Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <FontIcon Glyph="&#xE737;" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                </Border>
-                <TextBlock Text="Tenant Lens" FontFamily="Segoe UI Variable Text" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+        <!-- Title bar. Only the left part drags the window, so the buttons stay clickable.
+             The last column keeps clear of the minimize, maximize and close buttons. -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="CaptionButtonsColumn" Width="138" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="TitleBarArea" Background="Transparent">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" Spacing="12">
+                    <Image x:Name="TitleLogo" Width="20" Height="20" />
+                    <TextBlock Text="Tenant Lens" FontFamily="Segoe UI Variable Text" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button x:Name="SettingsButton" Style="{StaticResource TitleBarIconButtonStyle}" AutomationProperties.Name="Settings" Click="SettingsButton_Click" ToolTipService.ToolTip="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                </Button>
+                <Button x:Name="AboutButton" Style="{StaticResource TitleBarIconButtonStyle}" AutomationProperties.Name="About" Click="AboutButton_Click" ToolTipService.ToolTip="About Tenant Lens">
+                    <FontIcon Glyph="&#xE946;" FontSize="16" />
+                </Button>
             </StackPanel>
         </Grid>
 
         <!-- Main content -->
-        <Grid Grid.Row="1" Padding="24,0,24,24" RowSpacing="16">
+        <Grid Grid.Row="1" Padding="24,0,24,8" RowSpacing="16">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <StackPanel Grid.Row="0" Spacing="4" Margin="0,4,0,0">
+            <!-- Header -->
+            <Grid Grid.Row="0" ColumnSpacing="16" Margin="0,4,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4">
                     <TextBlock Text="Tenant Lens" FontFamily="Segoe UI Variable Display" FontSize="28" FontWeight="SemiBold" />
-                    <TextBlock Text="Search a Microsoft 365 / Entra ID tenant for an email address used as a primary address or alias, or list the Intune assignments of a security group." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Look up an email address, the Intune assignments of a group, or the SharePoint files and folders a person can access in a Microsoft 365 tenant." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
+            </Grid>
 
-                <!-- Connection settings card -->
-                <Border Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Connection Settings" FontFamily="Segoe UI Variable Text" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <Grid ColumnSpacing="12" RowSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Tenant ID" VerticalAlignment="Center" FontSize="13" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <TextBox x:Name="TenantIdBox" Grid.Column="1" PlaceholderText="contoso.onmicrosoft.com or GUID" />
-                            <TextBlock Grid.Column="2" Text="Client ID" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="13" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <TextBox x:Name="ClientIdBox" Grid.Column="3" PlaceholderText="Application (client) ID" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-            <SelectorBar x:Name="Tabs" Grid.Row="2" SelectionChanged="Tabs_SelectionChanged">
+            <SelectorBar x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
                 <SelectorBarItem x:Name="EmailTab" Text="Email search" IsSelected="True" />
                 <SelectorBarItem x:Name="IntuneTab" Text="Intune assignments" />
+                <SelectorBarItem x:Name="SharePointTab" Text="SharePoint access" />
             </SelectorBar>
 
             <!-- Email search tab -->
-            <Grid x:Name="EmailPanel" Grid.Row="3" RowSpacing="16">
+            <Grid x:Name="EmailPanel" Grid.Row="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Search row -->
-                <Grid Grid.Row="0" ColumnSpacing="8">
+                <!-- The second row holds the export button, and on the SharePoint tab also its options, so every tab has the same layout. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="EmailBox" PlaceholderText="email to find, e.g. jane.doe@contoso.com" KeyDown="EmailBox_KeyDown" FontSize="14" />
-                    <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" MinWidth="100" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="EmailBox" MaxLength="300" PlaceholderText="email to find, e.g. jane.doe@contoso.com" KeyDown="EmailBox_KeyDown" FontSize="14" />
+                    <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <Button x:Name="EmailExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="EmailExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
 
-                <!-- Status -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" MinHeight="24">
-                    <ProgressRing x:Name="Progress" Width="16" Height="16" IsActive="False" />
-                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontFamily="Segoe UI Variable Text" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
 
-                <!-- Results card -->
-                <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
-                    <Grid RowSpacing="8" Margin="12">
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="40" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-
-                        <!-- Column headers -->
-                        <Border Grid.Row="0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                            <Grid ColumnSpacing="12" Margin="16,8">
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="EmailHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="60" />
                                     <ColumnDefinition Width="180" />
-                                    <ColumnDefinition Width="220" />
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Type" FontFamily="Segoe UI Variable Text" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="Display Name" FontFamily="Segoe UI Variable Text" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="Account / UPN" FontFamily="Segoe UI Variable Text" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="3" Text="Matched As" FontFamily="Segoe UI Variable Text" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
 
-                        <!-- Results list -->
-                        <ListView x:Name="ResultsList" Grid.Row="1" SelectionMode="Single" ItemContainerTransitions="{x:Null}" IsTabStop="False">
+                        <ListView x:Name="ResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
                             <ListView.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ColumnSpacing="12" Margin="12,4" Padding="8,6" CornerRadius="4">
+                                    <Grid ColumnSpacing="12" Padding="0,6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="60" />
                                             <ColumnDefinition Width="180" />
-                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="200" />
+                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding ObjectType}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontFamily="Segoe UI Variable Text" FontSize="11" FontWeight="SemiBold" />
-                                        </Border>
-                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontFamily="Segoe UI Variable Text" FontSize="13" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Account}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontFamily="Segoe UI Variable Text" FontSize="13" />
-                                        <TextBlock Grid.Column="3" Text="{Binding MatchedProperty}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" FontFamily="Segoe UI Variable Text" FontSize="13" />
+                                        <TextBlock Grid.Column="0" Text="{Binding ObjectType}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Account}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding MatchedProperty}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
 
-                        <!-- Empty state -->
-                        <StackPanel x:Name="EmptyResultsPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed">
-                            <TextBlock Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                            <TextBlock Text="Enter an email address to see which users and groups use it as a primary address or alias." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        <StackPanel x:Name="EmptyResultsPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="EmailEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="EmailEmptyDetail" Text="Enter an email address to see which users and groups use it as a primary address or alias." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
                     </Grid>
                 </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="Progress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind Progress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="StatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
             </Grid>
 
             <!-- Intune assignments tab -->
-            <Grid x:Name="IntunePanel" Grid.Row="3" RowSpacing="16" Visibility="Collapsed">
+            <Grid x:Name="IntunePanel" Grid.Row="2" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" ColumnSpacing="8">
+                <!-- The second row holds the export button, and on the SharePoint tab also its options, so every tab has the same layout. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="GroupBox" PlaceholderText="security group name, e.g. SG-Intune-Pilot" KeyDown="GroupBox_KeyDown" FontSize="14" />
-                    <Button x:Name="IntuneSearchButton" Grid.Column="1" Content="Search" Click="IntuneSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" MinWidth="100" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="GroupBox" MaxLength="300" PlaceholderText="group name or object ID, e.g. SG-Intune-Pilot" KeyDown="GroupBox_KeyDown" FontSize="14" />
+                    <Button x:Name="IntuneSearchButton" Grid.Column="1" Content="Search" Click="IntuneSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <Button x:Name="IntuneExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="IntuneExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
 
                 <!-- Status and warning. A closed warning is collapsed so it adds no spacing. -->
-                <StackPanel Grid.Row="1" Spacing="16">
-                    <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="24">
-                        <ProgressRing x:Name="IntuneProgress" Width="16" Height="16" IsActive="False" />
-                        <TextBlock x:Name="IntuneStatusText" VerticalAlignment="Center" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                    <InfoBar x:Name="IntuneWarning" Severity="Warning" IsOpen="False" Visibility="{x:Bind IntuneWarning.IsOpen, Mode=OneWay}">
+                <StackPanel Grid.Row="1">
+                    <InfoBar x:Name="IntuneWarning" Severity="Warning" IsOpen="False" Margin="0,12,0,0" Visibility="{x:Bind IntuneWarning.IsOpen, Mode=OneWay}">
                         <InfoBar.Content>
                             <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
                                 <TextBlock x:Name="IntuneWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
@@ -175,48 +188,37 @@
                     </InfoBar>
                 </StackPanel>
 
-                <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
-                    <Grid RowSpacing="8" Margin="12">
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="40" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                            <Grid ColumnSpacing="12" Margin="16,8">
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="IntuneHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="210" />
+                                    <ColumnDefinition Width="180" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="220" />
                                     <ColumnDefinition Width="270" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Type" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="1" Text="Name" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="2" Text="Assignment" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="3" Text="Group ID" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Grid>
                         </Border>
 
-                        <ListView x:Name="IntuneResultsList" Grid.Row="1" SelectionMode="Single" ItemContainerTransitions="{x:Null}" Visibility="Collapsed">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="16,0" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
+                        <ListView x:Name="IntuneResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
                             <ListView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnSpacing="12" Padding="0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="210" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                    <ColumnDefinition Width="270" />
-                                </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding Category}" ToolTipService.ToolTip="{Binding Category}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Assignment}" ToolTipService.ToolTip="{Binding Assignment}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="3" Text="{Binding GroupId}" ToolTipService.ToolTip="{Binding GroupId}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="270" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Category}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Assignment}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding GroupId}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -228,6 +230,115 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="IntuneProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind IntuneProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="IntuneStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Grid>
+
+            <!-- SharePoint access tab -->
+            <Grid x:Name="SharePointPanel" Grid.Row="2" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="SharePointUserBox" MaxLength="300" PlaceholderText="person's email, UPN or object ID, e.g. jane.doe@contoso.com" KeyDown="SharePointUserBox_KeyDown" FontSize="14" />
+                    <Button x:Name="SharePointSearchButton" Grid.Column="1" Content="Search" Click="SharePointSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <Grid Grid.Row="1" ColumnSpacing="24">
+                        <StackPanel Orientation="Horizontal" Spacing="24" Height="32" VerticalAlignment="Center">
+                            <CheckBox x:Name="IncludeInheritedBox" Content="Include inherited items" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Also list every folder and file the person can open because it inherits access from a library or folder above it. This can add many rows." />
+                            <CheckBox x:Name="IncludeOneDriveBox" Content="Include OneDrive" MinWidth="0" MinHeight="32" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Button x:Name="SharePointExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="SharePointExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <StackPanel Grid.Row="1">
+                    <InfoBar x:Name="SharePointWarning" Severity="Warning" IsOpen="False" Margin="0,12,0,0" Visibility="{x:Bind SharePointWarning.IsOpen, Mode=OneWay}">
+                        <InfoBar.Content>
+                            <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
+                                <TextBlock x:Name="SharePointWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                        </InfoBar.Content>
+                    </InfoBar>
+                </StackPanel>
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="SharePointHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="SharePointResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed" DoubleTapped="SharePointResultsList_DoubleTapped">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6" Background="Transparent">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="170" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Type}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Site}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Path}" ToolTipService.ToolTip="{Binding Url}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Access}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Via}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                        <StackPanel x:Name="SharePointEmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="SharePointEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="SharePointEmptyDetail" Text="Enter a person's email or UPN to see the SharePoint sites, libraries, folders and files they can access." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="SharePointProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind SharePointProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="SharePointStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
             </Grid>
         </Grid>
     </Grid>

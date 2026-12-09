@@ -2,7 +2,9 @@
 
 How to prepare a Microsoft Entra ID tenant for Tenant Lens, with access limited to the people who need it.
 
-The app signs users in through the Windows account broker (Web Account Manager, WAM) and uses **delegated** permissions, so it can only read what both the app and the signed-in user are allowed to read. It needs no client secret or certificate. Do not create one.
+The app signs users in through the Windows account broker (Web Account Manager, WAM) and uses **delegated** permissions, so it can only read what both the app and the signed-in user are allowed to read. It needs no client secret, and no certificate unless you use the SharePoint access tab. Never create a client secret.
+
+The **SharePoint access** tab is the exception. It must read the permissions of every site, which the signed-in user usually cannot, so it also signs in as the app itself, with a certificate and an application permission. Steps 1 to 6 do not depend on it. Set it up only if you need that tab, as described in [step 7](#7-set-up-the-sharepoint-access-tab-optional).
 
 Menu names in the admin centers can change slightly over time.
 
@@ -53,19 +55,24 @@ Earlier versions of Tenant Lens signed in through the browser and used the redir
 1. In the app registration, go to **API permissions > Add a permission > Microsoft Graph > Delegated permissions**.
 2. Add the permissions for the tabs you will use:
 
-   | Permission | Email search | Intune assignments |
-   | --- | :---: | :---: |
-   | `User.Read.All` | ✔ | |
-   | `Directory.Read.All` | ✔ | |
-   | `Group.Read.All` | ✔ | ✔ |
-   | `DeviceManagementApps.Read.All` | | ✔ |
-   | `DeviceManagementConfiguration.Read.All` | | ✔ |
-   | `DeviceManagementScripts.Read.All` | | ✔ |
-   | `DeviceManagementServiceConfig.Read.All` | | ✔ |
+   | Permission | Email search | Intune assignments | SharePoint access |
+   | --- | :---: | :---: | :---: |
+   | `User.Read.All` | ✔ | | ✔ |
+   | `Directory.Read.All` | ✔ | | ✔ |
+   | `Group.Read.All` | ✔ | ✔ | ✔ |
+   | `DeviceManagementApps.Read.All` | | ✔ | |
+   | `DeviceManagementConfiguration.Read.All` | | ✔ | |
+   | `DeviceManagementScripts.Read.All` | | ✔ | |
+   | `DeviceManagementServiceConfig.Read.All` | | ✔ | |
+
+   The SharePoint access tab uses these to find the person and their groups. It reads SharePoint with the application permissions from step 7.
 
 3. Select **Grant admin consent**.
 
-Do not add **Application** permissions or any permission that contains `Write`.
+> [!IMPORTANT]
+> **Grant admin consent** approves exactly the permissions listed on this page. Permissions that were consented earlier but are not in the list, for example ones approved in a sign-in prompt, can lose their consent. Before you select it, make sure every permission Tenant Lens uses is in the list, including the application permissions from step 7 if you use the SharePoint access tab.
+
+Do not add any permission that contains `Write`. Add **Application** permissions only for the SharePoint access tab, as described in step 7.
 
 ## 3. Limit who can sign in
 
@@ -124,8 +131,73 @@ If something does not work:
 | `AADSTS50011` | The `ms-appx-web://` redirect URI is missing, has the wrong client ID or is under the wrong platform (step 1) |
 | "Could not be read" warnings or missing Intune items | The Intune role, scope groups or scope tags (step 4). If Read Only Operator does not cover an area, use a custom read-only role |
 
+## 7. Set up the SharePoint access tab (optional)
+
+> [!WARNING]
+> This step gives the app registration the **application** permission `Sites.Read.All`. Whoever has its certificate can read every file on every SharePoint site and OneDrive in the tenant, without signing in as a user. Steps 3 and 5 (assigned users, MFA, compliant device) do not apply to this, because no user signs in. Tenant Lens only reads permissions, not file contents, but the certificate allows both. Protect it like an admin password.
+
+Delegated permissions are not enough for this tab: SharePoint admin roles do not give access to site contents, so a signed-in admin would only see the sites they are a member of.
+
+These permissions are added to the same app registration as in step 1, so the tab uses the Client ID entered in **Settings**.
+
+### Create the certificate
+
+Tenant Lens reads the certificate from a password-protected `.pfx` file. Create it in PowerShell:
+
+```powershell
+$cert = New-SelfSignedCertificate -Subject "CN=Tenant Lens SharePoint" `
+    -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy Exportable `
+    -KeySpec Signature -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
+    -NotAfter (Get-Date).AddMonths(6)
+$password = Read-Host -AsSecureString "Password for the .pfx file"
+Export-PfxCertificate -Cert $cert -FilePath "$env:USERPROFILE\Documents\TenantLensSharePoint.pfx" -Password $password
+Export-Certificate -Cert $cert -FilePath "$env:USERPROFILE\Desktop\TenantLensSharePoint.cer"
+Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
+```
+
+This creates two files:
+
+- `TenantLensSharePoint.pfx` holds the private key. It is the key to all your SharePoint data: keep it only on the admin's PC, in a folder other users cannot read, and use a long, unique password. Do not email it or put it in a shared or synced folder.
+- `TenantLensSharePoint.cer` holds only the public key, which you upload in the next steps.
+
+The last command removes the certificate from the Windows certificate store, so the `.pfx` file is the only copy. A short lifetime limits the damage if the file is stolen. Create a new certificate before it expires.
+
+### Add the certificate and permissions
+
+1. In the Entra admin center, go to **App registrations** and open the Tenant Lens app registration from step 1.
+2. Go to **Certificates & secrets > Certificates > Upload certificate** and upload `TenantLensSharePoint.cer`. Do not create a client secret. Then delete the `.cer` file from the desktop.
+3. Go to **API permissions > Add a permission** and add both of these as **Application permissions**. Keep the delegated permissions from step 2.
+
+   | API | Permission | Used for |
+   | --- | --- | --- |
+   | Microsoft Graph | `Sites.Read.All` | Listing sites, libraries, folders, files and their permissions |
+   | SharePoint | `Sites.Read.All` | Reading site admins and the members of SharePoint groups |
+
+4. Check that the list now holds both application permissions **and** the delegated permissions from step 2, then select **Grant admin consent** (see the note in step 2). Each row should show a green "Granted" status.
+5. In Tenant Lens, select **Settings** (the gear icon at the top right), choose `TenantLensSharePoint.pfx` under **Certificate file**, enter its password and select **Save**. Tenant Lens checks the file and password when you save. The password is saved encrypted with Windows, so only your Windows account on this PC can read it.
+
+### Limit the risk
+
+- Use the certificate only on the admin's own PC, and only for this app.
+- If you have Microsoft Entra Workload ID, create a Conditional Access policy for workload identities that allows this app only from your organization's network.
+- Review the app's sign-ins under **Sign-in logs > Service principal sign-ins**.
+- When the tab is not needed for a while, delete the certificate from the app registration. Add it again when needed. The other tabs keep working without it.
+- To remove only this tab's access: delete the certificate and the two application permissions from the app registration, delete `TenantLensSharePoint.pfx`, and select **Clear** next to the certificate in Tenant Lens settings.
+
+### If the tab does not work
+
+| Problem | What to check |
+| --- | --- |
+| "The certificate could not be opened" | The password is wrong, the file is a `.cer` file instead of the `.pfx` file, or the certificate has expired |
+| `AADSTS700027` | The certificate uploaded to the app registration is not the one chosen in Tenant Lens |
+| `AADSTS700016` | The Client ID or Tenant ID in Settings is wrong |
+| `Search failed: 403` or `403` for every site | Admin consent for the **Microsoft Graph** application permission is missing |
+| "Site admins could not be read" or "members of SharePoint group could not be read", with `401 ... invalid_client` | Admin consent for the **SharePoint** application permission is missing, or it was added as Delegated instead of Application |
+| The same message without `401` | The members of that SharePoint group are hidden from others |
+| Still failing after you fixed a permission | Tenant Lens keeps a sign-in for about an hour. Close and reopen it, then search again |
+
 ## Keep it secure
 
 - Review the members of the group regularly and remove anyone who no longer needs access.
 - If access is only needed occasionally, Privileged Identity Management (PIM) for Groups can make membership temporary. It requires Entra ID P2 or Entra ID Governance.
-- When the app is no longer used, delete the app registration and remove the Intune role assignment and the Conditional Access policy.
+- When the app is no longer used, delete the app registration and remove the Intune role assignment, the Conditional Access policy and the certificate.

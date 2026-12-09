@@ -1,6 +1,6 @@
-# Builds a small Release copy of Tenant Lens in dist\TenantLens.
+# Builds Tenant Lens as one small file: dist\TenantLens\TenantLens.exe
 # .NET only trims apps that bundle the runtime, so this makes a trimmed build
-# first and takes the two large Windows libraries from it for the normal build.
+# first and packs the two large Windows libraries from it into the final .exe.
 # Run it again after every code change: the trimmed files match the code they were made from.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -21,14 +21,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The trimmed build failed.' }
 
     Clear-Release
-    if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
+    # Empty the folder instead of deleting it, so an Explorer window open on it does not stop the build.
+    if (Test-Path $dist) { Get-ChildItem $dist -Force | Remove-Item -Recurse -Force }
     # No debug symbols: they are not needed to run the app and contain paths from this PC.
-    dotnet build $project -c Release -p:DebugType=none -o $dist
+    dotnet publish $project -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none "-p:TrimmedLibraries=$trimmed" -o $dist
     if ($LASTEXITCODE -ne 0) { throw 'The Release build failed.' }
-
-    foreach ($file in 'Microsoft.Windows.SDK.NET.dll', 'Microsoft.WinUI.dll') {
-        Copy-Item (Join-Path $trimmed $file) $dist -Force
-    }
 }
 finally {
     if (Test-Path $trimmed) { Remove-Item $trimmed -Recurse -Force }

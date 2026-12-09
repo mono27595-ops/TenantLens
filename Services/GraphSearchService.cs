@@ -26,62 +26,31 @@ public sealed class GraphSearchService
     {
         var token = await _auth.GetAccessTokenAsync();
         var raw = email.Trim();
-        var e = ODataEscape(raw);
-        var smtpLower = ODataEscape("smtp:" + raw.ToLowerInvariant());
-        var smtpUpper = ODataEscape("SMTP:" + raw.ToLowerInvariant());
+        var sink = new Dictionary<string, SearchResultItem>(StringComparer.OrdinalIgnoreCase);
 
         const string userSelect = "id,displayName,userPrincipalName,mail,proxyAddresses,otherMails,accountEnabled";
         const string groupSelect = "id,displayName,mail,proxyAddresses";
 
-        var sink = new Dictionary<string, SearchResultItem>(StringComparer.OrdinalIgnoreCase);
+        var e = ODataEscape(raw);
+        var smtpLower = ODataEscape("smtp:" + raw.ToLowerInvariant());
+        var smtpUpper = ODataEscape("SMTP:" + raw.ToLowerInvariant());
+        var proxies = $"proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')";
 
-        await QueryAsync(
-            $"users?$filter=mail eq '{e}' or userPrincipalName eq '{e}'&$select={userSelect}&$top=50",
-            "User",
-            raw,
-            token,
-            useConsistency: false,
-            sink,
-            ct);
-
-        await QueryAsync(
-            $"users?$count=true&$filter=proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')&$select={userSelect}&$top=50",
-            "User",
-            raw,
-            token,
-            useConsistency: true,
-            sink,
-            ct);
-
-        await QueryAsync(
-            $"users?$count=true&$filter=otherMails/any(m:m eq '{e}')&$select={userSelect}&$top=50",
-            "User",
-            raw,
-            token,
-            useConsistency: true,
-            sink,
-            ct);
-
-        await QueryAsync(
-            $"groups?$filter=mail eq '{e}'&$select={groupSelect}&$top=50",
-            "Group",
-            raw,
-            token,
-            useConsistency: false,
-            sink,
-            ct);
-
-        await QueryAsync(
-            $"groups?$count=true&$filter=proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')&$select={groupSelect}&$top=50",
-            "Group",
-            raw,
-            token,
-            useConsistency: true,
-            sink,
-            ct);
+        await QueryAsync(Url("users", $"mail eq '{e}' or userPrincipalName eq '{e}'", userSelect, count: false), "User", raw, token, useConsistency: false, sink, ct);
+        await QueryAsync(Url("users", proxies, userSelect, count: true), "User", raw, token, useConsistency: true, sink, ct);
+        await QueryAsync(Url("users", $"otherMails/any(m:m eq '{e}')", userSelect, count: true), "User", raw, token, useConsistency: true, sink, ct);
+        await QueryAsync(Url("groups", $"mail eq '{e}'", groupSelect, count: false), "Group", raw, token, useConsistency: false, sink, ct);
+        await QueryAsync(Url("groups", proxies, groupSelect, count: true), "Group", raw, token, useConsistency: true, sink, ct);
 
         return sink.Values.OrderBy(r => r.ObjectType).ThenBy(r => r.DisplayName).ToList();
     }
+
+    /// <summary>
+    /// A query URL. The filter is URL-encoded, so characters such as &amp; or # in the searched text stay part of
+    /// the filter value and cannot add query options. Quotes are already doubled by ODataEscape.
+    /// </summary>
+    private static string Url(string collection, string filter, string select, bool count) =>
+        $"{collection}?{(count ? "$count=true&" : string.Empty)}$filter={Uri.EscapeDataString(filter)}&$select={select}&$top=50";
 
     private async Task QueryAsync(
         string path,

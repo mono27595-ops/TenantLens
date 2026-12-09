@@ -18,8 +18,14 @@ public sealed class IntuneSearchResult
     /// <summary>Groups whose name is exactly the one searched for. Names are not unique in Entra ID.</summary>
     public List<EntraGroup> Groups { get; } = new();
 
-    /// <summary>Names starting with the search text, filled only when there is no exact match.</summary>
+    /// <summary>Similar group names, filled only when no group matches.</summary>
     public List<string> Suggestions { get; } = new();
+
+    /// <summary>
+    /// True when no name matched exactly, but the groups found differ from the search text only in spaces,
+    /// dash characters or letter case.
+    /// </summary>
+    public bool NameDiffers { get; set; }
 
     public List<IntuneAssignmentItem> Items { get; } = new();
 
@@ -97,14 +103,37 @@ public sealed class IntuneAssignmentService
         var result = new IntuneSearchResult();
         var name = groupName.Trim().Replace("'", "''");
 
-        var matches = await GetAllAsync(GroupUrl($"displayName eq '{name}'"), token, ct);
-        result.Groups.AddRange(matches.Select(g => new EntraGroup(GetString(g, "id")!, GetString(g, "displayName") ?? groupName)));
-        if (result.Groups.Count == 0)
+        // An object ID finds the group itself.
+        if (InputText.IsObjectId(groupName.Trim(), out var id))
         {
-            using var similar = await GetAsync(GroupUrl($"startswith(displayName,'{name}')") + "&$top=5", token, ct);
-            result.Suggestions.AddRange(similar.RootElement.GetProperty("value").EnumerateArray()
-                .Select(g => GetString(g, "displayName")).OfType<string>());
-            return result;
+            try
+            {
+                using var group = await GetAsync($"{Base}groups/{id}?$select=id,displayName", token, ct);
+                result.Groups.Add(new EntraGroup(id, GetString(group.RootElement, "displayName") ?? id));
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                return result;
+            }
+        }
+
+        var matches = result.Groups.Count > 0
+            ? new List<JsonElement>()
+            : await GetAllAsync(GroupUrl($"displayName eq '{name}'"), token, ct);
+        result.Groups.AddRange(matches.Select(g => new EntraGroup(GetString(g, "id")!, GetString(g, "displayName") ?? groupName)));
+        if (result.Groups.Count == 0 && !InputText.IsObjectId(groupName.Trim(), out _))
+        {
+            // Names copied from documents often differ invisibly: a trailing space, or an en dash instead of a hyphen.
+            var similar = await FindSimilarGroupsAsync(groupName.Trim(), token, ct);
+            var key = NormalizeName(groupName);
+            result.Groups.AddRange(similar.Where(g => NormalizeName(g.DisplayName) == key));
+            if (result.Groups.Count == 0)
+            {
+                result.Suggestions.AddRange(similar.Select(g => g.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Take(5));
+                return result;
+            }
+
+            result.NameDiffers = true;
         }
 
         var groups = result.Groups.ToDictionary(g => g.Id, StringComparer.OrdinalIgnoreCase);
@@ -217,6 +246,57 @@ public sealed class IntuneAssignmentService
         };
     }
 
+    /// <summary>Groups whose names start with the text, or contain its words (Graph search), without repeats.</summary>
+    private async Task<List<EntraGroup>> FindSimilarGroupsAsync(string text, string token, CancellationToken ct)
+    {
+        var found = new List<JsonElement>();
+        using (var starting = await GetAsync(GroupUrl($"startswith(displayName,'{text.Replace("'", "''")}')") + "&$top=10", token, ct))
+        {
+            found.AddRange(starting.RootElement.GetProperty("value").EnumerateArray().Select(g => g.Clone()));
+        }
+
+        // $search matches whole words, so it also finds names whose dashes or spaces differ.
+        var words = new string(text.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()).Trim();
+        if (words.Length > 0)
+        {
+            try
+            {
+                var search = Uri.EscapeDataString($"\"displayName:{words}\"");
+                using var searched = await GetAsync($"{Base}groups?$search={search}&$select=id,displayName&$top=25", token, ct, eventual: true);
+                found.AddRange(searched.RootElement.GetProperty("value").EnumerateArray().Select(g => g.Clone()));
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest)
+            {
+                // Search is only a fallback for suggestions.
+            }
+        }
+
+        return found
+            .Select(g => new EntraGroup(GetString(g, "id") ?? string.Empty, GetString(g, "displayName") ?? string.Empty))
+            .Where(g => g.Id.Length > 0)
+            .DistinctBy(g => g.Id)
+            .ToList();
+    }
+
+    /// <summary>A group name without letter case, spaces or differences between dash characters.</summary>
+    internal static string NormalizeName(string name)
+    {
+        var text = new System.Text.StringBuilder(name.Length);
+        foreach (var c in name.Normalize(System.Text.NormalizationForm.FormKC))
+        {
+            if (char.IsWhiteSpace(c) || c is '\u200B' or '\u200C' or '\u200D' or '\uFEFF')
+            {
+                continue;
+            }
+
+            text.Append(char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.DashPunctuation || c == '\u2212'
+                ? '-'
+                : char.ToLowerInvariant(c));
+        }
+
+        return text.ToString();
+    }
+
     private static string GroupUrl(string filter) =>
         $"{Base}groups?$filter={Uri.EscapeDataString(filter)}&$select=id,displayName";
 
@@ -238,12 +318,17 @@ public sealed class IntuneAssignmentService
         return items;
     }
 
-    private async Task<JsonDocument> GetAsync(string url, string token, CancellationToken ct)
+    private async Task<JsonDocument> GetAsync(string url, string token, CancellationToken ct, bool eventual = false)
     {
         for (var attempt = 0; ; attempt++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (eventual)
+            {
+                // Required for $search on directory objects.
+                request.Headers.Add("ConsistencyLevel", "eventual");
+            }
             using var response = await _http.SendAsync(request, ct);
 
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout

@@ -1,11 +1,17 @@
-# Tenant Lens
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <img alt="Tenant Lens - Tenant insights tool" src="docs/images/banner-light.png" width="560">
+  </picture>
+</h1>
 
 A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
 
 | Tab | What it does |
 | --- | --- |
 | **Email search** | Finds the users and groups that use an email address as a primary address or alias. |
-| **Intune assignments** | Lists the Intune items assigned to a group, given the group's name. |
+| **Intune assignments** | Lists the Intune items assigned to a group, given the group's name or object ID. |
+| **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
 
 ## Prerequisites
 
@@ -24,21 +30,33 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 
 ## Configuration
 
-Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with delegated, read-only Microsoft Graph permissions and no client secret. The Intune tab also needs an Intune role that can view the items.
+Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with delegated, read-only Microsoft Graph permissions and no client secret. The Intune tab also needs an Intune role that can view the items. The SharePoint access tab also needs a certificate and application permissions on the same app registration, which let it read all sites.
 
 Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit who can sign in.
 
 ## Run
 
-1. Open `TenantLens.exe`. Keep it in the same folder as the files that come with it.
-2. Enter the Tenant ID and Client ID of the app registration. They are not saved, so enter them each time you start the app.
+1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder.
+2. Select **Settings** (the gear icon at the top right) and enter the Tenant ID and Client ID of the app registration. For the SharePoint access tab, also choose the certificate's `.pfx` file and enter its password. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`, with the password encrypted for your Windows account.
 3. Run a search. The first one opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows.
 
 The app keeps the sign-in only until it is closed, so restart it to switch accounts.
 
+Intune assignments and SharePoint access also accept the object ID (GUID) of the group or person instead of its name or address. Email search takes only an email address. Spaces and invisible characters copied along with a value are removed.
+
+Click a column name to sort the results by it, and click it again to reverse the order. Drag the line between two column names to change a column's width. **Export to Excel** saves the results, in the order shown, as an `.xlsx` file. Every cell is saved as text, so nothing in the results can run as a formula.
+
+The status of the last search is shown under the results.
+
+Select **About** (the ⓘ icon at the top right) to see the version, the author and a link to this repository.
+
+If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens\error.log`. It contains only the error and where in the code it happened, not search results or sign-in data.
+
 ## Intune assignments
 
-Enter the full group name (case does not matter). If there is no exact match, the app suggests groups whose names start with the text. If several groups share the name, all are searched and the Group ID column tells them apart.
+Enter the full group name (case does not matter) or the group's object ID. If several groups share the name, all are searched and the Group ID column tells them apart.
+
+Names copied from documents often differ invisibly from the name in Entra ID, for example by a space at the start or end, or an en dash (–) instead of a hyphen (-). If there is no exact match, the app also finds a group whose name differs only in spaces, dash characters or letter case, and says so. Otherwise it suggests groups with similar names.
 
 The results cover apps, app configuration and protection, configuration profiles, settings catalog, compliance, endpoint security, scripts, remediations, Windows updates, Autopilot, enrollment and more. The full list is `Areas` in `Services/IntuneAssignmentService.cs`. Each result shows whether the group is included or excluded, whether an assignment filter applies and, for apps, the install intent.
 
@@ -47,3 +65,32 @@ Limitations:
 - Only direct assignments are listed, not those inherited from a parent group or made to "All users" or "All devices".
 - The tab uses the Microsoft Graph **beta** API, which can change, because several Intune item types are not available in v1.0.
 - If an area cannot be read, a warning names it and the remaining results are still shown.
+
+## SharePoint access
+
+Enter the person's UPN, email address or object ID. Microsoft 365 cannot list everything a person can access, so the tab checks the permissions of every library, folder and file on every site. In a large tenant this can take a long time. Results appear while the search runs, and **Stop** ends it early and keeps them. Double-click a result to open it in the browser.
+
+The **Through** column shows how the person gets access:
+
+| Through | Meaning |
+| --- | --- |
+| Direct | The person was given access by name. |
+| Entra group, Owner of Entra group | Through membership of the named group, or as owner of a Microsoft 365 group. For nested membership, "member through" lists the groups in between, starting with the one the person is a direct member of. |
+| SharePoint group | Through a site's Owners, Members, Visitors or other SharePoint group, and how the person is in it. |
+| Everyone except external users, Everyone | Given to all members of the organization. External users only get "Everyone". |
+| Sharing link for specific people | A sharing link that names the person. |
+| Sharing link for the whole organization / for anyone | Anyone who has the link can open the item. The person may not have it. |
+| Inherited from, Also inherited from | The item gets this access from the named library or folder above it. "Also" means it has access of its own as well. |
+
+Things to know:
+
+- **Include inherited items** (on by default) also lists every folder and file the person can open because it inherits access from a library or folder above it. The **Through** column then starts with "Inherited from" and the place the access comes from. Turn it off in a large tenant to list only the libraries and the items with their own permissions. A library or folder in those results includes everything inside it, unless an item has its own permissions.
+- Sites where the person is a site admin are listed as **Site**. Site admins can open everything on the site.
+- OneDrive is skipped unless **Include OneDrive** is checked, because it usually holds most of the files.
+- Only document libraries are checked, not SharePoint lists.
+- Access through admin roles, such as SharePoint Administrator, is not listed.
+- If a site, library or SharePoint group cannot be read, a warning names it and the remaining results are still shown.
+
+## License
+
+Tenant Lens is made by Łukasz "Mono" Gryz and released under the [MIT License](LICENSE).

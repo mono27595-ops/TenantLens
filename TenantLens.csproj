@@ -5,11 +5,20 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>TenantLens</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\TenantLens.ico</ApplicationIcon>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Includes the interface resources when publishing -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <Authors>Mono</Authors>
+    <Copyright>Copyright (c) 2026 Mono</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- Shows the plain version in the app, without the Git commit added after a plus sign -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="TenantLens.WPF\**" />
@@ -19,10 +28,23 @@
     <Content Remove="TenantLens.WPF\**" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Assets\Logo.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\TenantLens.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.*" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.*" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
     <PackageReference Include="Microsoft.Identity.Client" Version="4.*" />
     <PackageReference Include="Microsoft.Identity.Client.Broker" Version="4.*" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
+  <!-- Used by build-small.ps1 to pack the trimmed copies of the two large Windows libraries. -->
+  <Target Name="UseTrimmedLibraries" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(TrimmedLibraries)' != ''">
+    <ItemGroup>
+      <_LargeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Windows.SDK.NET.dll' or '%(Filename)%(Extension)' == 'Microsoft.WinUI.dll'" />
+      <ResolvedFileToPublish Remove="@(_LargeLibrary)" />
+      <ResolvedFileToPublish Include="@(_LargeLibrary->'$(TrimmedLibraries)/%(Filename)%(Extension)')" RelativePath="%(Filename)%(Extension)" PostprocessAssembly="true" />
+    </ItemGroup>
+  </Target>
 </Project>
