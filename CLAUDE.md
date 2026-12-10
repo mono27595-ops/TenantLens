@@ -13,7 +13,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Root: `App.xaml`, `MainWindow.xaml(.cs)` (all tabs), `SettingsDialog.xaml(.cs)`, `SortableResults.cs`, `SingleFileSupport.cs`
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`)
 - `Services/`: auth, Graph searches, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
-- `Assets/`: icon and logo; `docs/`: Entra setup guide and README images
+- `Assets/`: icon and logo; `docs/`: project principles, Entra setup guide and README images
 - `dist/`, `bin/`, `obj/`: build output (gitignored)
 
 ## Commands
@@ -39,11 +39,19 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - UI event handlers in `MainWindow` catch all exceptions and show the message, because an unhandled one closes the app
 - Async Graph calls take a `CancellationToken`; when one area fails, record a warning and keep the other results
 
+## Project principles (full text in `docs/project-principles.md`; every change must follow them)
+- Features cover what the Microsoft admin centers make hard or impossible; users are experienced tenant admins
+- Read-only: only GET requests to Graph and SharePoint (a `$batch` POST may hold only GETs), and only `*.Read*` permissions, never `Write`
+- When there are several ways to do something, use the most secure: certificate or delegated auth, never client secrets
+- Least privilege: a feature adds only the permissions it needs, and `docs/entra-setup.md` lists each one and why
+- Tenant-side setup steps go in `docs/entra-setup.md`, always describing the most secure option
+- Tenant data stays on the user's machine and is never sent to third-party services
+- Runs on Windows 10 1809 (build 17763) and later: keep `TargetPlatformMinVersion` at `10.0.17763.0`
+
 ## Security constraints
 - Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme)
 - `error.log` must contain only the error and stack location, never search results or credentials
 - Excel export writes every cell as text so nothing runs as a formula
-- Graph permissions are read-only application permissions; see `docs/entra-setup.md`
 
 ## Commits
 - Imperative, sentence-case subject with no prefix or trailing period, e.g. `Add SharePoint access search, settings, export and a single-file build`

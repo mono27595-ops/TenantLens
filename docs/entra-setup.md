@@ -57,7 +57,7 @@ The last command removes the certificate from the Windows certificate store, so 
    | --- | --- | :---: | :---: | :---: |
    | Microsoft Graph | `User.Read.All` | ✔ | | ✔ |
    | Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ |
-   | Microsoft Graph | `Directory.Read.All` | ✔ | | ✔ |
+   | Microsoft Graph | `Directory.Read.All` | | | ✔ |
    | Microsoft Graph | `DeviceManagementApps.Read.All` | | ✔ | |
    | Microsoft Graph | `DeviceManagementConfiguration.Read.All` | | ✔ | |
    | Microsoft Graph | `DeviceManagementScripts.Read.All` | | ✔ | |
@@ -68,7 +68,21 @@ The last command removes the certificate from the Windows certificate store, so 
 2. Remove any **Delegated** permissions. Tenant Lens no longer uses them.
 3. Select **Grant admin consent**. Each row should show a green "Granted" status.
 
-Add only the permissions for the tabs you need, and never one that contains `Write`.
+Add only the permissions for the tabs you need, and never one that contains `Write`. All of them are read-only: Tenant Lens never changes anything in the tenant.
+
+### Why each permission is needed
+
+| Permission | What Tenant Lens reads with it |
+| --- | --- |
+| Graph `User.Read.All` | **Email search:** finds users whose email address, alias (`proxyAddresses`, `otherMails`) or UPN is the searched address. **SharePoint access:** finds the person by UPN, email address or object ID. |
+| Graph `Group.Read.All` | **Email search:** finds groups whose email address or alias is the searched address. **Intune assignments:** finds the group by name or object ID, and suggests similar names when none matches. **SharePoint access:** reads which groups each of the person's groups belongs to, to show nested membership. |
+| Graph `Directory.Read.All` | **SharePoint access:** lists the groups the person is a member of, directly and through nested groups. With application permissions, Microsoft Graph allows this only with `Directory.Read.All`. |
+| Graph `DeviceManagementApps.Read.All` | **Intune assignments:** apps, app configuration and app protection policies, iOS provisioning profiles, eBooks and policy sets, with their assignments. |
+| Graph `DeviceManagementConfiguration.Read.All` | **Intune assignments:** configuration profiles, settings catalog, administrative templates, endpoint security, BIOS configuration, compliance policies and Windows update profiles, with their assignments. |
+| Graph `DeviceManagementScripts.Read.All` | **Intune assignments:** PowerShell scripts, remediations, macOS shell scripts and custom attributes, with their assignments. |
+| Graph `DeviceManagementServiceConfig.Read.All` | **Intune assignments:** Autopilot profiles, enrollment configurations, Apple enrollment profiles, terms and conditions and Company Portal branding, with their assignments. |
+| Graph `Sites.Read.All` | **SharePoint access:** lists every site, its document libraries, folders and files, and the permissions on each. |
+| SharePoint `Sites.Read.All` | **SharePoint access:** reads each site's admins and the members of its SharePoint groups. Microsoft Graph does not provide them, so Tenant Lens reads them through the SharePoint API. |
 
 > [!NOTE]
 > Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant.
@@ -96,6 +110,7 @@ Earlier versions signed users in with delegated permissions and used the certifi
 2. Remove the delegated permissions and every redirect URI (`ms-appx-web://...` and `http://localhost`).
 3. If you have no certificate yet, follow steps 2 and 3. An existing Tenant Lens certificate keeps working.
 4. The user group assigned to the app, the Intune role assignment and the Conditional Access policy made for Tenant Lens users are no longer used by Tenant Lens. Remove them if nothing else needs them.
+5. Earlier versions of this guide also listed `Directory.Read.All` for email search. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
 
 Tenant Lens removes the certificate password saved by earlier versions from its settings file the first time it starts.
 

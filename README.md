@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
+A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft gui. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
 
 | Tab | What it does |
 | --- | --- |
