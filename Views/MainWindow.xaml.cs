@@ -16,6 +16,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using TenantLens.Controls;
 using TenantLens.Models;
 using TenantLens.Services;
 using Windows.Graphics;
@@ -23,7 +24,7 @@ using Windows.Graphics.Display;
 using Windows.Storage.Pickers;
 using Windows.System;
 
-namespace TenantLens;
+namespace TenantLens.Views;
 
 public sealed partial class MainWindow : Window
 {

@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
-namespace TenantLens;
+namespace TenantLens.Controls;
 
 /// <summary>
 /// A result list whose column headers sort it when clicked: once for A to Z, again for Z to A.
@@ -331,25 +330,5 @@ internal sealed class SortableResults<T>
     {
         var result = Compare.Compare(_sortedBy!.Value(a), _sortedBy.Value(b));
         return _descending ? -result : result;
-    }
-}
-
-/// <summary>Menus open in a separate layer, so they are given the theme of the element they belong to.</summary>
-internal static class MenuTheme
-{
-    public static void Apply(MenuFlyout menu, FrameworkElement owner)
-    {
-        var style = new Style(typeof(MenuFlyoutPresenter));
-        style.Setters.Add(new Setter(FrameworkElement.RequestedThemeProperty, owner.ActualTheme));
-        menu.MenuFlyoutPresenterStyle = style;
-    }
-}
-
-/// <summary>The handle between two column headers; it shows the left-right resize pointer.</summary>
-internal sealed class ColumnResizeHandle : Grid
-{
-    public ColumnResizeHandle()
-    {
-        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
     }
 }

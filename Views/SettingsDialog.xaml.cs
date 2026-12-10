@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using TenantLens.Services;
 using Windows.Storage.Pickers;
 
-namespace TenantLens;
+namespace TenantLens.Views;
 
 /// <summary>Edits the connection settings: Tenant ID, Client ID and the certificate file.</summary>
 public sealed partial class SettingsDialog : ContentDialog

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.UI.Xaml;
+using TenantLens.Views;
 
 namespace TenantLens;
 
