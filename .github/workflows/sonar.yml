@@ -1,0 +1,37 @@
+name: SonarQube Cloud
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Read-only: the workflow only checks out and analyzes the code.
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so SonarQube Cloud can tell which lines are new.
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install scanner
+        run: dotnet tool install --global dotnet-sonarscanner
+      - name: Build and analyze
+        shell: pwsh
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet-sonarscanner begin /k:"mono27595-ops_TenantLens" /o:"mono27595-ops" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io"
+          # Locked mode: only the exact package versions in packages.lock.json are used.
+          dotnet build TenantLens.csproj -c Release -p:Platform=x64 -p:RestoreLockedMode=true
+          dotnet-sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"

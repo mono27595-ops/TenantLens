@@ -25,6 +25,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Release single-file exe: `./build-small.ps1` (writes `dist\TenantLens\TenantLens.exe`)
 - Update a package: change its exact `[x.y.z]` version in `TenantLens.csproj`, then `dotnet restore --force-evaluate`
 - No test project, linter or formatter config exists
+- CI: `.github/workflows/sonar.yml` runs SonarQube Cloud analysis on every push to `master` and on pull requests
 
 ## Dependencies and lock files
 - Package versions are pinned exactly and locked with `RestorePackagesWithLockFile`
