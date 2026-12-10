@@ -16,7 +16,8 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`)
 - `Services/`: auth, Graph searches, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: project principles, Entra setup guide and README images
-- `dist/`, `bin/`, `obj/`: build output (gitignored)
+- `tests/TenantLens.Tests/`: xUnit tests; `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
+- `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
 
 ## Commands
 - Restore: `dotnet restore`
@@ -24,8 +25,17 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Run: `dotnet run`
 - Release single-file exe: `./build-small.ps1` (writes `dist\TenantLens\TenantLens.exe`)
 - Update a package: change its exact `[x.y.z]` version in `TenantLens.csproj`, then `dotnet restore --force-evaluate`
-- No test project, linter or formatter config exists
-- CI: `.github/workflows/sonar.yml` runs SonarQube Cloud analysis on every push to `master` and on pull requests
+- Test all: `dotnet test tests/TenantLens.Tests`
+- Test one class or test: `dotnet test tests/TenantLens.Tests --filter "FullyQualifiedName~InputTextTests"`
+- No linter or formatter config exists
+- CI: `.github/workflows/sonar.yml` runs the tests with coverage, then SonarQube Cloud analysis, on every push to `master` and on pull requests
+
+## Tests
+- The test project compiles `Services/` and `Models/` directly (no WinUI), so code there must not use WinUI types
+- SonarQube requires 80% coverage of new code in `Services/` and `Models/`; `Views/`, `Controls/` and `App.xaml.cs` are excluded from coverage
+- A service that calls Graph or SharePoint takes an optional `HttpClient`, so tests can pass one built on `FakeGraph`
+- Tests never touch real user files: use `TempFolder`, and the `AppConfig.Load(path)` / `Save(path)` overloads
+- The test project has its own `packages.lock.json`
 
 ## Dependencies and lock files
 - Package versions are pinned exactly and locked with `RestorePackagesWithLockFile`

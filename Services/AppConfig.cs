@@ -22,11 +22,14 @@ public sealed class AppConfig
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TenantLens", "config.json");
 
-    public static AppConfig Load()
+    public static AppConfig Load() => Load(FilePath);
+
+    /// <summary>Reads the settings from a given file. Tests use it with a temporary file.</summary>
+    internal static AppConfig Load(string filePath)
     {
         try
         {
-            if (File.Exists(FilePath) && JsonNode.Parse(File.ReadAllText(FilePath)) is JsonObject json)
+            if (File.Exists(filePath) && JsonNode.Parse(File.ReadAllText(filePath)) is JsonObject json)
             {
                 var config = new AppConfig
                 {
@@ -39,7 +42,7 @@ public sealed class AppConfig
                 // Earlier versions saved the certificate password. Rewrite the file without it.
                 if (json.ContainsKey("CertificatePassword"))
                 {
-                    config.Save();
+                    config.Save(filePath);
                 }
 
                 return config;
@@ -53,11 +56,13 @@ public sealed class AppConfig
         return new AppConfig();
     }
 
-    public void Save()
+    public void Save() => Save(FilePath);
+
+    internal void Save(string filePath)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             var json = new JsonObject
             {
                 [nameof(TenantId)] = TenantId,
@@ -65,7 +70,7 @@ public sealed class AppConfig
                 [nameof(CertificatePath)] = CertificatePath,
                 [nameof(Theme)] = Theme
             };
-            File.WriteAllText(FilePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(filePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

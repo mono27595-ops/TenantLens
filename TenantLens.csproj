@@ -25,6 +25,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- The builds of build-small.ps1 also use the trimming tools package, so they have their own lock file. -->
     <NuGetLockFilePath Condition="'$(PublishTrimmed)' == 'true' or '$(PublishSingleFile)' == 'true'">packages.publish.lock.json</NuGetLockFilePath>
+    <!-- The test project and its results are not part of the app. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;TestResults\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\Logo.png" CopyToOutputDirectory="PreserveNewest" />

@@ -24,14 +24,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      # Runs before the analysis starts, so the test project is not analyzed as app code. A failing test fails the run.
+      - name: Test with coverage
+        shell: pwsh
+        run: >-
+          dotnet test tests/TenantLens.Tests/TenantLens.Tests.csproj -c Release -p:RestoreLockedMode=true
+          --collect "XPlat Code Coverage" --results-directory TestResults
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.IncludeTestAssembly=true
       - name: Install scanner
         run: dotnet tool install --global dotnet-sonarscanner
       - name: Build and analyze
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # The window, dialogs and table controls need the WinUI runtime and are not unit-tested, so coverage leaves them out.
         run: |
-          dotnet-sonarscanner begin /k:"mono27595-ops_TenantLens" /o:"mono27595-ops" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io"
+          dotnet-sonarscanner begin /k:"mono27595-ops_TenantLens" /o:"mono27595-ops" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io" `
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" `
+            /d:sonar.coverage.exclusions="Views/**,Controls/**,App.xaml.cs,SingleFileSupport.cs"
           # Locked mode: only the exact package versions in packages.lock.json are used.
           dotnet build TenantLens.csproj -c Release -p:Platform=x64 -p:RestoreLockedMode=true
           dotnet-sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"

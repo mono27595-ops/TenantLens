@@ -1,0 +1,112 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using TenantLens.Services;
+using Xunit;
+
+namespace TenantLens.Tests;
+
+/// <summary>Uses a temporary file; the user's real settings in %LOCALAPPDATA% are never touched.</summary>
+public sealed class AppConfigTests : IDisposable
+{
+    private readonly TempFolder _folder = new();
+    private readonly string _file;
+
+    public AppConfigTests() => _file = _folder.File(Path.Combine("TenantLens", "config.json"));
+
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public void Without_a_file_the_settings_start_empty()
+    {
+        var config = AppConfig.Load(_file);
+
+        Assert.Null(config.TenantId);
+        Assert.Null(config.ClientId);
+        Assert.Null(config.CertificatePath);
+        Assert.Equal("System", config.Theme);
+    }
+
+    [Fact]
+    public void Saved_settings_are_loaded_again()
+    {
+        new AppConfig { TenantId = "contoso.onmicrosoft.com", ClientId = "0c1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8", CertificatePath = @"C:\certs\TenantLens.pfx", Theme = "Dark" }
+            .Save(_file);
+
+        var config = AppConfig.Load(_file);
+
+        Assert.Equal("contoso.onmicrosoft.com", config.TenantId);
+        Assert.Equal("0c1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8", config.ClientId);
+        Assert.Equal(@"C:\certs\TenantLens.pfx", config.CertificatePath);
+        Assert.Equal("Dark", config.Theme);
+    }
+
+    [Fact]
+    public void The_file_keeps_its_key_names()
+    {
+        new AppConfig { TenantId = "t", ClientId = "c", CertificatePath = "p", Theme = "Light" }.Save(_file);
+
+        var json = JsonNode.Parse(File.ReadAllText(_file))!.AsObject();
+
+        Assert.Equal(new[] { "TenantId", "ClientId", "CertificatePath", "Theme" }, json.Select(p => p.Key));
+    }
+
+    [Theory]
+    [InlineData("\"Light\"", "Light")]
+    [InlineData("\"Dark\"", "Dark")]
+    [InlineData("\"Purple\"", "System")]
+    [InlineData("\"dark\"", "System")]
+    [InlineData("42", "System")]
+    [InlineData("null", "System")]
+    public void Only_known_themes_are_accepted(string theme, string expected)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        File.WriteAllText(_file, $$$"""{"Theme": {{{theme}}}}""");
+
+        Assert.Equal(expected, AppConfig.Load(_file).Theme);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("[1, 2]")]
+    [InlineData("""{"TenantId": 42}""")]
+    [InlineData("")]
+    public void A_damaged_file_means_empty_settings(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        File.WriteAllText(_file, content);
+
+        var config = AppConfig.Load(_file);
+
+        Assert.Null(config.TenantId);
+        Assert.Equal("System", config.Theme);
+    }
+
+    [Fact]
+    public void A_password_saved_by_an_earlier_version_is_removed_from_the_file()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        File.WriteAllText(_file, """{"TenantId":"contoso.onmicrosoft.com","ClientId":"c","CertificatePath":"p","CertificatePassword":"AQAAANCMnd8BFdER"}""");
+
+        var config = AppConfig.Load(_file);
+
+        Assert.Equal("contoso.onmicrosoft.com", config.TenantId);
+        var text = File.ReadAllText(_file);
+        Assert.DoesNotContain("CertificatePassword", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("AQAAANCMnd8BFdER", text, StringComparison.Ordinal);
+        Assert.Equal("contoso.onmicrosoft.com", AppConfig.Load(_file).TenantId);
+    }
+
+    [Fact]
+    public void A_settings_file_that_cannot_be_written_does_not_stop_the_app()
+    {
+        // A folder where the file should be makes the write fail.
+        Directory.CreateDirectory(_file);
+
+        var exception = Record.Exception(() => new AppConfig { TenantId = "t" }.Save(_file));
+
+        Assert.Null(exception);
+        Assert.Null(AppConfig.Load(_file).TenantId);
+    }
+}

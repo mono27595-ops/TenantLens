@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>TenantLens.Tests</RootNamespace>
+    <!-- Exact package versions are recorded in packages.lock.json, as in the app. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <!--
+    The services and models have no WinUI code, so they are compiled into the tests directly instead of
+    referencing the WinUI app project. Coverage is reported against these same source files.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\Services\*.cs" Link="App\Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Models\*.cs" Link="App\Models\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exact versions. To update one, change it here and run "dotnet restore" with the option force-evaluate. -->
+    <PackageReference Include="Microsoft.Identity.Client" Version="[4.93.0]" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[18.13.0]" />
+    <PackageReference Include="xunit" Version="[2.9.3]" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="[3.1.5]" />
+    <PackageReference Include="coverlet.collector" Version="[10.1.1]" />
+  </ItemGroup>
+</Project>
