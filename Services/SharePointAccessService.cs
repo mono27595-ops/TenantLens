@@ -39,7 +39,7 @@ public sealed class SharePointScanResult
 public sealed class SharePointAccessService
 {
     private const string Graph = "https://graph.microsoft.com/v1.0/";
-    private const string GraphResource = "https://graph.microsoft.com";
+    private const string GraphResource = AppOnlyAuthService.GraphResource;
     private const int MaxParallelSites = 4;
     private const int BatchSize = 20;
     private const int MaxRetries = 8;
@@ -47,16 +47,12 @@ public sealed class SharePointAccessService
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromMinutes(2) };
 
     private readonly HttpClient _http;
-    private readonly Func<Task<string>> _directoryToken;
     private readonly Func<string, CancellationToken, Task<string>> _appToken;
 
-    /// <param name="directoryToken">Delegated Graph token used to find the user and their groups.</param>
-    /// <param name="appToken">App token for a resource (Graph or a SharePoint host), used to read every site.</param>
-    public SharePointAccessService(
-        Func<Task<string>> directoryToken, Func<string, CancellationToken, Task<string>> appToken, HttpClient? http = null)
+    /// <param name="appToken">App token for a resource (Graph or a SharePoint host).</param>
+    public SharePointAccessService(Func<string, CancellationToken, Task<string>> appToken, HttpClient? http = null)
     {
         _http = http ?? SharedHttp;
-        _directoryToken = directoryToken;
         _appToken = appToken;
     }
 
@@ -152,10 +148,10 @@ public sealed class SharePointAccessService
 
     private async Task<DirectoryUser?> FindUserAsync(string text, CancellationToken ct)
     {
-        const string select = "$select=id,displayName,userPrincipalName,mail,userType";
+        const string UserSelect = "$select=id,displayName,userPrincipalName,mail,userType";
         try
         {
-            using var document = await SendAsync(HttpMethod.Get, $"{Graph}users/{Uri.EscapeDataString(text)}?{select}", _directoryToken, null, false, ct);
+            using var document = await SendAsync(HttpMethod.Get, $"{Graph}users/{Uri.EscapeDataString(text)}?{UserSelect}", GraphToken(ct), null, false, ct);
             return ToUser(document.RootElement);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
@@ -165,11 +161,11 @@ public sealed class SharePointAccessService
 
         var address = text.Replace("'", "''");
         var lower = address.ToLowerInvariant();
-        var users = await GetAllAsync($"{Graph}users?$filter={Uri.EscapeDataString($"mail eq '{address}'")}&{select}", _directoryToken, ct);
+        var users = await GetAllAsync($"{Graph}users?$filter={Uri.EscapeDataString($"mail eq '{address}'")}&{UserSelect}", GraphToken(ct), ct);
         if (users.Count == 0)
         {
             var filter = $"proxyAddresses/any(p:p eq 'smtp:{lower}') or proxyAddresses/any(p:p eq 'SMTP:{lower}')";
-            users = await GetAllAsync($"{Graph}users?$count=true&$filter={Uri.EscapeDataString(filter)}&{select}", _directoryToken, ct, eventual: true);
+            users = await GetAllAsync($"{Graph}users?$count=true&$filter={Uri.EscapeDataString(filter)}&{UserSelect}", GraphToken(ct), ct, eventual: true);
         }
 
         return users.Count switch
@@ -191,7 +187,7 @@ public sealed class SharePointAccessService
     {
         // These lists also contain directory roles and other objects; only groups can be given SharePoint access.
         var groups = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in await GetAllAsync(url, _directoryToken, ct))
+        foreach (var item in await GetAllAsync(url, GraphToken(ct), ct))
         {
             if (GetString(item, "@odata.type") == "#microsoft.graph.group" && GetString(item, "id") is { } id)
             {
@@ -589,6 +585,7 @@ public sealed class SharePointAccessService
                     var list = body.TryGetProperty("value", out var values) ? values.EnumerateArray().Select(v => v.Clone()).ToList() : new();
                     if (GetString(body, "@odata.nextLink") is { } next)
                     {
+                        CheckNextLink(next, new Uri(Graph).Host);
                         list.AddRange(await GetAllAsync(next, GraphToken(ct), ct));
                     }
 
@@ -643,15 +640,23 @@ public sealed class SharePointAccessService
             }
 
             next = GetString(page.RootElement, "@odata.nextLink") ?? GetString(page.RootElement, "odata.nextLink");
-
-            // The access token is sent to every page, so never follow a link to another server.
-            if (next is not null && !string.Equals(new Uri(next).Host, host, StringComparison.OrdinalIgnoreCase))
+            if (next is not null)
             {
-                throw new InvalidOperationException("The server returned a next page on another host.");
+                CheckNextLink(next, host);
             }
         }
 
         return items;
+    }
+
+    /// <summary>The access token is sent to every page, so never follow a link to another server or without HTTPS.</summary>
+    private static void CheckNextLink(string next, string host)
+    {
+        if (!Uri.TryCreate(next, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            || !string.Equals(uri.Host, host, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("The server returned a next page on another host.");
+        }
     }
 
     private async Task<JsonDocument> SendAsync(

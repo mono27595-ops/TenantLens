@@ -32,6 +32,17 @@
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="Padding" Value="16,0" />
             </Style>
+            <!-- For elements made in code: ThemeResource in a style follows the theme chosen in Settings,
+                 which a brush looked up in code would not. -->
+            <Style x:Key="SecondaryTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="ErrorTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <Style x:Key="ColumnResizeLineStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource TextFillColorDisabledBrush}" />
+            </Style>
             <Style x:Key="ResultCellStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="VerticalAlignment" Value="Center" />

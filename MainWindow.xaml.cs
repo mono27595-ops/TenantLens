@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -29,34 +30,36 @@ public sealed partial class MainWindow : Window
     private readonly SortableResults<IntuneAssignmentItem> _intuneResults;
     private readonly SortableResults<SharePointAccessItem> _sharePointResults;
     private readonly AppConfig _config = AppConfig.Load();
-    private readonly AuthService _auth;
     private readonly AppOnlyAuthService _appAuth = new();
-    private X509Certificate2? _certificate;
     private CancellationTokenSource? _sharePointScan;
+    private bool _connecting;
 
     private const string Author = "Łukasz \"Mono\" Gryz";
     private const string RepositoryUrl = "https://github.com/mono27595-ops/TenantLens";
 
     private const int MinWidth = 560;
-    private const int MaxWidth = 1400;
     private const int DefaultWidth = 1100;
     private const int DefaultHeight = 760;
 
     public MainWindow()
     {
         InitializeComponent();
-        _auth = new AuthService(() => WindowHandle);
 
         var header = (Style)Application.Current.Resources["ColumnHeaderButtonStyle"];
         _results = new(EmailHeader, ResultsList, header,
             ("Type", r => r.ObjectType), ("Display Name", r => r.DisplayName), ("Account / UPN", r => r.Account), ("Matched As", r => r.MatchedProperty));
         _intuneResults = new(IntuneHeader, IntuneResultsList, header,
-            ("Type", r => r.Category), ("Name", r => r.Name), ("Assignment", r => r.Assignment), ("Group ID", r => r.GroupId));
+            ("Type", r => r.Category), ("Name", r => r.Name), ("Object ID", r => r.ObjectId), ("Assignment", r => r.Assignment));
         _sharePointResults = new(SharePointHeader, SharePointResultsList, header,
             ("Type", r => r.Type), ("Site", r => r.Site), ("Location", r => r.Path), ("Access", r => r.Access), ("Through", r => r.Via));
+        _results.EnableHorizontalScroll(EmailTableScroll, EmailTable);
+        _intuneResults.EnableHorizontalScroll(IntuneTableScroll, IntuneTable);
+        _sharePointResults.EnableHorizontalScroll(SharePointTableScroll, SharePointTable);
         TitleLogo.Source = new BitmapImage(new Uri(AssetPath("Logo.png")));
         UpdateEmptyState();
         ConfigureWindow();
+        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
+        ApplyTheme();
     }
 
     private IntPtr WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -98,6 +101,7 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
+            // Only the window's title bar, size and position depend on this; the app still works without them.
         }
     }
 
@@ -125,10 +129,10 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var clamped = Math.Clamp(size.Width, MinWidth, MaxWidth);
-        if (clamped != size.Width)
+        // Narrower than this, the search box and buttons no longer fit.
+        if (size.Width < MinWidth)
         {
-            sender.Resize(new SizeInt32 { Width = clamped, Height = size.Height });
+            sender.Resize(new SizeInt32 { Width = MinWidth, Height = size.Height });
         }
     }
 
@@ -156,16 +160,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (await GetConnectionAsync(StatusText) is not (string tenant, string client))
+        if (!await EnsureConnectedAsync(StatusText))
         {
             return;
         }
 
-        SetBusy(true, "Authenticating and searching tenant...");
+        SetBusy(true, "Searching tenant...");
         try
         {
-            _auth.Configure(client, tenant);
-            var service = new GraphSearchService(_auth);
+            var service = new GraphSearchService(GraphTokenAsync);
             var found = await service.SearchAsync(email);
             _results.Clear();
             foreach (var item in found)
@@ -187,31 +190,341 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>The saved Tenant ID and Client ID, after opening Settings if either is missing.</summary>
-    private async Task<(string Tenant, string Client)?> GetConnectionAsync(TextBlock status)
+    private Task<string> GraphTokenAsync() => _appAuth.GetTokenAsync(AppOnlyAuthService.GraphResource, CancellationToken.None);
+
+    /// <summary>True when connected, after running Connect if needed. Otherwise shows why in the status line.</summary>
+    private async Task<bool> EnsureConnectedAsync(TextBlock status)
     {
-        if (string.IsNullOrWhiteSpace(_config.TenantId) || string.IsNullOrWhiteSpace(_config.ClientId))
+        if (_appAuth.IsConnected)
         {
-            await ShowSettingsAsync();
+            return true;
         }
-        if (string.IsNullOrWhiteSpace(_config.TenantId) || string.IsNullOrWhiteSpace(_config.ClientId))
+
+        var error = await ConnectAsync();
+        if (!_appAuth.IsConnected)
         {
-            status.Text = "Open Settings and fill in Tenant ID and Client ID first.";
+            status.Text = error ?? "Select Connect to sign in with the app's certificate first.";
+        }
+
+        return _appAuth.IsConnected;
+    }
+
+    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_appAuth.IsConnected)
+        {
+            await ConnectAsync();
+            return;
+        }
+
+        var flyout = new MenuFlyout();
+        var disconnect = new MenuFlyoutItem { Text = "Disconnect", Icon = new FontIcon { Glyph = "\uE8CD" } };
+        disconnect.Click += (_, _) => Disconnect();
+        flyout.Items.Add(disconnect);
+        MenuTheme.Apply(flyout, RootGrid);
+        flyout.ShowAt(ConnectButton);
+    }
+
+    /// <summary>
+    /// Connects with the saved certificate, or one the user chooses now, and the password the user enters.
+    /// Returns a message for the status line when it could not start, or null.
+    /// </summary>
+    private async Task<string?> ConnectAsync()
+    {
+        if (_connecting)
+        {
             return null;
         }
 
-        // Values saved by earlier versions may still have spaces copied along with them.
-        return (InputText.Clean(_config.TenantId), InputText.Clean(_config.ClientId));
+        _connecting = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_config.TenantId) || string.IsNullOrWhiteSpace(_config.ClientId))
+            {
+                await AskForIdsAsync();
+            }
+            if (string.IsNullOrWhiteSpace(_config.TenantId) || string.IsNullOrWhiteSpace(_config.ClientId))
+            {
+                return "Enter the Tenant ID and Client ID of the app registration to connect.";
+            }
+
+            // Values saved by earlier versions may still have spaces copied along with them.
+            var tenant = InputText.Clean(_config.TenantId);
+            var client = InputText.Clean(_config.ClientId);
+
+            if (string.IsNullOrEmpty(_config.CertificatePath) || !File.Exists(_config.CertificatePath))
+            {
+                // Say what to choose before the file picker opens.
+                var explain = new ContentDialog
+                {
+                    Title = "Choose the certificate",
+                    Content = new TextBlock
+                    {
+                        Text = "Tenant Lens connects with the certificate of its app registration in Entra ID.\n\n"
+                            + "Choose the certificate's .pfx file: the file that holds its private key, not the .cer file "
+                            + "uploaded to the app registration. You then enter its password.\n\n"
+                            + "To use another file later, change it in Settings.",
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = "Choose file",
+                    CloseButtonText = "Cancel",
+                    DefaultButton = ContentDialogButton.Primary,
+                    XamlRoot = Content.XamlRoot,
+                    RequestedTheme = RootGrid.RequestedTheme
+                };
+                if (await explain.ShowAsync() != ContentDialogResult.Primary
+                    || await SettingsDialog.PickCertificateAsync(WindowHandle) is not { } path)
+                {
+                    return "Choose the app's certificate file (.pfx) to connect.";
+                }
+
+                _config.CertificatePath = path;
+                _config.Save();
+            }
+
+            SetConnectState("Connecting...", "\uE895", enabled: false);
+            await AskPasswordAndConnectAsync(tenant, client, _config.CertificatePath!);
+            return null;
+        }
+        finally
+        {
+            _connecting = false;
+            UpdateConnectState();
+        }
+    }
+
+    /// <summary>
+    /// Asks for the Tenant ID and Client ID of the app registration, says where to find them, and saves them.
+    /// Keeps the dialog open until both are valid or the user cancels.
+    /// </summary>
+    private async Task AskForIdsAsync()
+    {
+        var tenantBox = new TextBox
+        {
+            Header = "Tenant ID",
+            PlaceholderText = "Directory (tenant) ID, or a domain such as contoso.onmicrosoft.com",
+            MaxLength = 300,
+            Text = _config.TenantId ?? string.Empty
+        };
+        var clientBox = new TextBox
+        {
+            Header = "Client ID",
+            PlaceholderText = "Application (client) ID",
+            MaxLength = 100,
+            Text = _config.ClientId ?? string.Empty
+        };
+        var error = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["ErrorTextStyle"]
+        };
+        var panel = new StackPanel { Spacing = 12, MinWidth = 400 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Tenant Lens connects through its app registration in Entra ID. Enter its two IDs, from the app "
+                + "registration's Overview page in the Entra admin center (App registrations > Tenant Lens).\n\n"
+                + "They are saved, and can be changed later in Settings.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        panel.Children.Add(tenantBox);
+        panel.Children.Add(clientBox);
+        panel.Children.Add(error);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Enter the app registration's IDs",
+            Content = panel,
+            PrimaryButtonText = "Next",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            // Spaces and invisible characters copied along with the IDs are removed, and shown removed.
+            var tenant = tenantBox.Text = InputText.Clean(tenantBox.Text);
+            var client = clientBox.Text = InputText.Clean(clientBox.Text);
+
+            // Both are part of the sign-in address, so only well-formed values are accepted.
+            error.Text =
+                !InputText.IsTenantId(tenant) ? "The Tenant ID must be a GUID or a domain such as contoso.onmicrosoft.com." :
+                !InputText.IsObjectId(client, out client) ? "The Client ID must be a GUID, such as 00000000-0000-0000-0000-000000000000." :
+                string.Empty;
+            if (error.Text.Length > 0)
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            _config.TenantId = tenant;
+            _config.ClientId = client;
+            _config.Save();
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    /// <summary>Asks for the certificate password and connects, keeping the dialog open to retry after an error.</summary>
+    private async Task AskPasswordAndConnectAsync(string tenant, string client, string path)
+    {
+        var password = new PasswordBox { Header = "Certificate password" };
+        var error = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["ErrorTextStyle"]
+        };
+        var panel = new StackPanel { Spacing = 12, MinWidth = 400 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Certificate: {Path.GetFileName(path)}\nThe password is not saved. To use another file, change it in Settings.",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
+        });
+        panel.Children.Add(password);
+        panel.Children.Add(error);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Connect",
+            Content = panel,
+            PrimaryButtonText = "Connect",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            var deferral = args.GetDeferral();
+            try
+            {
+                error.Text = "Connecting...";
+                dialog.IsPrimaryButtonEnabled = false;
+                var certificate = LoadWithPassword(path, password.Password);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                await _appAuth.ConnectAsync(client, tenant, certificate, timeout.Token);
+            }
+            catch (Exception ex)
+            {
+                // Any error is shown in the dialog: an exception here would close the app.
+                error.Text = ex is CryptographicException or IOException or UnauthorizedAccessException
+                    ? "The certificate could not be opened: " + ex.Message.Trim() + " Check the password, or choose another file in Settings."
+                    : "Connecting failed: " + ex.Message.Trim();
+                args.Cancel = true;
+            }
+            finally
+            {
+                password.Password = string.Empty;
+                dialog.IsPrimaryButtonEnabled = true;
+                deferral.Complete();
+            }
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    /// <summary>
+    /// Opens the certificate with the password as typed. If that fails and the password has spaces at the start
+    /// or end, as when it was copied, it tries again without them.
+    /// </summary>
+    private static X509Certificate2 LoadWithPassword(string path, string password)
+    {
+        try
+        {
+            return AppOnlyAuthService.LoadCertificate(path, password);
+        }
+        catch (CryptographicException) when (InputText.Clean(password) != password)
+        {
+            return AppOnlyAuthService.LoadCertificate(path, InputText.Clean(password));
+        }
+    }
+
+    /// <summary>Stops a running scan and forgets the sign-in and the certificate.</summary>
+    private void Disconnect()
+    {
+        _sharePointScan?.Cancel();
+        _appAuth.Disconnect();
+        UpdateConnectState();
+    }
+
+    private void UpdateConnectState()
+    {
+        if (_appAuth.IsConnected)
+        {
+            SetConnectState("Connected", "\uE73E", enabled: true);
+            ToolTipService.SetToolTip(ConnectButton, $"Connected to {_config.TenantId}. Select to disconnect.");
+        }
+        else
+        {
+            SetConnectState("Connect", "\uE71B", enabled: true);
+            ToolTipService.SetToolTip(ConnectButton, "Connect to the tenant with the app's certificate");
+        }
+    }
+
+    private void SetConnectState(string text, string glyph, bool enabled)
+    {
+        ConnectText.Text = text;
+        ConnectIcon.Glyph = glyph;
+        ConnectButton.IsEnabled = enabled;
+        AutomationProperties.SetName(ConnectButton, text);
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e) => await ShowSettingsAsync();
 
     private async Task ShowSettingsAsync()
     {
-        var dialog = new SettingsDialog(_config, WindowHandle, Content.XamlRoot);
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        var dialog = new SettingsDialog(_config, WindowHandle, Content.XamlRoot) { RequestedTheme = RootGrid.RequestedTheme };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
-            _certificate = dialog.Certificate;
+            return;
+        }
+
+        ApplyTheme();
+        if (dialog.ConnectionChanged && _appAuth.IsConnected)
+        {
+            // The connection was made with the old tenant, app or certificate.
+            Disconnect();
+        }
+    }
+
+    /// <summary>Applies the theme chosen in Settings: Light, Dark, or the Windows setting (System).</summary>
+    private void ApplyTheme()
+    {
+        RootGrid.RequestedTheme = _config.Theme switch
+        {
+            "Light" => ElementTheme.Light,
+            "Dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+        UpdateCaptionButtonColors();
+    }
+
+    /// <summary>
+    /// The minimize, maximize and close buttons are drawn by Windows in its own theme, so their colors are set to
+    /// match the app's theme when the two differ.
+    /// </summary>
+    private void UpdateCaptionButtonColors()
+    {
+        try
+        {
+            var titleBar = AppWindow.TitleBar;
+            var dark = RootGrid.ActualTheme == ElementTheme.Dark;
+            var fore = dark ? Colors.White : Colors.Black;
+            var shade = dark ? (byte)255 : (byte)0;
+            titleBar.ButtonForegroundColor = fore;
+            titleBar.ButtonHoverForegroundColor = fore;
+            titleBar.ButtonPressedForegroundColor = fore;
+            titleBar.ButtonInactiveForegroundColor = dark ? Windows.UI.Color.FromArgb(255, 150, 150, 150) : Windows.UI.Color.FromArgb(255, 140, 140, 140);
+            titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(24, shade, shade, shade);
+            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(40, shade, shade, shade);
+        }
+        catch
+        {
+            // Only the look of the title bar buttons depends on this.
         }
     }
 
@@ -306,7 +619,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (await GetConnectionAsync(IntuneStatusText) is not (string tenant, string client))
+        if (!await EnsureConnectedAsync(IntuneStatusText))
         {
             return;
         }
@@ -316,11 +629,10 @@ public sealed partial class MainWindow : Window
         UpdateIntuneEmptyState("Searching...", "Checking apps, policies, scripts and profiles.");
         IntuneSearchButton.IsEnabled = false;
         IntuneProgress.IsActive = true;
-        IntuneStatusText.Text = "Authenticating and searching Intune...";
+        IntuneStatusText.Text = "Searching Intune...";
         try
         {
-            _auth.Configure(client, tenant);
-            var service = new IntuneAssignmentService(() => _auth.GetAccessTokenAsync(IntuneAssignmentService.Scopes));
+            var service = new IntuneAssignmentService(GraphTokenAsync);
             ShowIntuneResult(groupName, await service.SearchAsync(groupName));
         }
         catch (Exception ex)
@@ -360,7 +672,7 @@ public sealed partial class MainWindow : Window
         }
         if (result.Groups.Count > 1)
         {
-            status += $" {result.Groups.Count} groups share this name; compare the Group ID column.";
+            status += $" {result.Groups.Count} groups share this name; the results include all of them.";
         }
 
         IntuneStatusText.Text = result.Items.Count == 0 ? string.Empty : status;
@@ -391,7 +703,6 @@ public sealed partial class MainWindow : Window
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(MainWindow).Assembly.GetName().Version?.ToString(3)
             ?? "unknown";
-        var secondary = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
         var panel = new StackPanel { Spacing = 4 };
         panel.Children.Add(new Image
@@ -415,7 +726,7 @@ public sealed partial class MainWindow : Window
         {
             Text = "Free and open source under the MIT License. Tenant Lens only reads data from your tenant.",
             FontSize = 12,
-            Foreground = secondary,
+            Style = (Style)Application.Current.Resources["SecondaryTextStyle"],
             TextWrapping = TextWrapping.Wrap
         });
 
@@ -425,7 +736,8 @@ public sealed partial class MainWindow : Window
             Content = panel,
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close,
-            XamlRoot = Content.XamlRoot
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
         };
         await dialog.ShowAsync();
     }
@@ -459,11 +771,7 @@ public sealed partial class MainWindow : Window
                 : "Enter a valid email address or UPN, or an object ID such as 00000000-0000-0000-0000-000000000000.";
             return;
         }
-        if (await GetConnectionAsync(SharePointStatusText) is not (string tenant, string client))
-        {
-            return;
-        }
-        if (GetCertificate() is not { } certificate)
+        if (!await EnsureConnectedAsync(SharePointStatusText))
         {
             return;
         }
@@ -473,13 +781,11 @@ public sealed partial class MainWindow : Window
         UpdateSharePointEmptyState("Searching...", "Results appear here as they are found. This can take a long time in a large tenant.");
         SharePointProgress.IsActive = true;
         SharePointSearchButton.Content = "Stop";
-        SharePointStatusText.Text = "Signing in and finding the person...";
+        SharePointStatusText.Text = "Finding the person...";
         using var scan = _sharePointScan = new CancellationTokenSource();
         try
         {
-            _auth.Configure(client, tenant);
-            _appAuth.Configure(client, tenant, certificate);
-            var service = new SharePointAccessService(() => _auth.GetAccessTokenAsync(), _appAuth.GetTokenAsync);
+            var service = new SharePointAccessService(_appAuth.GetTokenAsync);
 
             var found = new Progress<SharePointAccessItem>(item =>
             {
@@ -514,30 +820,6 @@ public sealed partial class MainWindow : Window
             SharePointProgress.IsActive = false;
             SharePointSearchButton.Content = "Search";
             SharePointSearchButton.IsEnabled = true;
-        }
-    }
-
-    /// <summary>The certificate from Settings, loaded once per launch, or null with the reason shown.</summary>
-    private X509Certificate2? GetCertificate()
-    {
-        if (_certificate is not null)
-        {
-            return _certificate;
-        }
-        if (string.IsNullOrEmpty(_config.CertificatePath))
-        {
-            SharePointStatusText.Text = "This tab needs the app's certificate. Choose its .pfx file in Settings.";
-            return null;
-        }
-
-        try
-        {
-            return _certificate = AppOnlyAuthService.LoadCertificate(_config.CertificatePath, _config.CertificatePassword);
-        }
-        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
-        {
-            SharePointStatusText.Text = "The certificate could not be opened: " + ex.Message.Trim() + " Check the file and password in Settings.";
-            return null;
         }
     }
 
@@ -586,7 +868,7 @@ public sealed partial class MainWindow : Window
 
     private async void SharePointResultsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        // Only open web addresses, never other kinds of links a server might return.
+        // Opens HTTPS links only, so a link returned by the server cannot start another program.
         if ((e.OriginalSource as FrameworkElement)?.DataContext is SharePointAccessItem item
             && Uri.TryCreate(item.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
         {

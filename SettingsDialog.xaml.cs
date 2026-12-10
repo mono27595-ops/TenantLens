@@ -1,7 +1,6 @@
 using System;
 using System.IO;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
+using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using TenantLens.Services;
@@ -9,7 +8,7 @@ using Windows.Storage.Pickers;
 
 namespace TenantLens;
 
-/// <summary>Edits the connection settings: Tenant ID, Client ID and the SharePoint tab's certificate file.</summary>
+/// <summary>Edits the connection settings: Tenant ID, Client ID and the certificate file.</summary>
 public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly AppConfig _config;
@@ -25,21 +24,28 @@ public sealed partial class SettingsDialog : ContentDialog
         TenantIdBox.Text = config.TenantId ?? string.Empty;
         ClientIdBox.Text = config.ClientId ?? string.Empty;
         CertificatePathBox.Text = config.CertificatePath ?? string.Empty;
-        PasswordBox.Password = config.CertificatePassword;
+        ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == config.Theme)
+            ?? ThemeBox.Items[0];
     }
 
-    /// <summary>The certificate checked on save, or null if none is set.</summary>
-    public X509Certificate2? Certificate { get; private set; }
+    /// <summary>True when Save changed the Tenant ID, Client ID or certificate, so an open connection no longer matches.</summary>
+    public bool ConnectionChanged { get; private set; }
 
-    private async void Browse_Click(object sender, RoutedEventArgs e)
+    /// <summary>Lets the user choose a .pfx file. Returns its path, or null if they cancelled.</summary>
+    public static async System.Threading.Tasks.Task<string?> PickCertificateAsync(IntPtr window)
     {
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         picker.FileTypeFilter.Add(".pfx");
         picker.FileTypeFilter.Add(".p12");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, _window);
-        if (await picker.PickSingleFileAsync() is { } file)
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, window);
+        return (await picker.PickSingleFileAsync())?.Path;
+    }
+
+    private async void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        if (await PickCertificateAsync(_window) is { } path)
         {
-            CertificatePathBox.Text = file.Path;
+            CertificatePathBox.Text = path;
             ErrorText.Text = string.Empty;
         }
     }
@@ -47,7 +53,6 @@ public sealed partial class SettingsDialog : ContentDialog
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         CertificatePathBox.Text = string.Empty;
-        PasswordBox.Password = string.Empty;
         ErrorText.Text = string.Empty;
     }
 
@@ -62,6 +67,7 @@ public sealed partial class SettingsDialog : ContentDialog
         var problem =
             tenant.Length > 0 && !InputText.IsTenantId(tenant) ? "The Tenant ID must be a GUID or a domain such as contoso.onmicrosoft.com." :
             client.Length > 0 && !InputText.IsObjectId(client, out client) ? "The Client ID must be a GUID, such as 00000000-0000-0000-0000-000000000000." :
+            path.Length > 0 && !File.Exists(path) ? "The certificate file no longer exists. Choose it again." :
             null;
         if (problem is not null)
         {
@@ -70,48 +76,15 @@ public sealed partial class SettingsDialog : ContentDialog
             return;
         }
 
-        if (path.Length > 0)
-        {
-            // Check the file and password now, rather than at the first SharePoint search.
-            try
-            {
-                Certificate = LoadWithPassword(path);
-                if (Certificate.NotAfter < DateTime.Now)
-                {
-                    throw new CryptographicException($"The certificate expired on {Certificate.NotAfter:yyyy-MM-dd}.");
-                }
-            }
-            catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
-            {
-                Certificate = null;
-                ErrorText.Text = "The certificate could not be opened: " + ex.Message.Trim() + " Check the file and the password.";
-                args.Cancel = true;
-                return;
-            }
-        }
+        var newPath = path.Length > 0 ? path : null;
+        ConnectionChanged = tenant != (_config.TenantId ?? string.Empty)
+            || client != (_config.ClientId ?? string.Empty)
+            || newPath != _config.CertificatePath;
 
         _config.TenantId = tenant;
         _config.ClientId = client;
-        _config.CertificatePath = path.Length > 0 ? path : null;
-        _config.CertificatePassword = path.Length > 0 ? PasswordBox.Password : string.Empty;
+        _config.CertificatePath = newPath;
+        _config.Theme = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
         _config.Save();
-    }
-
-    /// <summary>
-    /// Opens the certificate with the password as typed. If that fails and the password has spaces at the start
-    /// or end, as when it was copied, it tries again without them and keeps the one that worked.
-    /// </summary>
-    private X509Certificate2 LoadWithPassword(string path)
-    {
-        try
-        {
-            return AppOnlyAuthService.LoadCertificate(path, PasswordBox.Password);
-        }
-        catch (CryptographicException) when (InputText.Clean(PasswordBox.Password) != PasswordBox.Password)
-        {
-            var certificate = AppOnlyAuthService.LoadCertificate(path, InputText.Clean(PasswordBox.Password));
-            PasswordBox.Password = InputText.Clean(PasswordBox.Password);
-            return certificate;
-        }
     }
 }

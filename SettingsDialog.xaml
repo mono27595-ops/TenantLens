@@ -13,9 +13,9 @@
             <TextBox x:Name="TenantIdBox" Header="Tenant ID" MaxLength="300" PlaceholderText="contoso.onmicrosoft.com or GUID" />
             <TextBox x:Name="ClientIdBox" Header="Client ID" MaxLength="100" PlaceholderText="Application (client) ID of the app registration" />
 
-            <TextBlock Text="SharePoint access" FontWeight="SemiBold" Margin="0,12,0,0" />
+            <TextBlock Text="Certificate" FontWeight="SemiBold" Margin="0,12,0,0" />
             <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="Only needed for the SharePoint access tab: the .pfx file of the certificate uploaded to the app registration. The password is saved encrypted, readable only by your Windows account on this PC." />
+                       Text="The .pfx file of the certificate uploaded to the app registration. Its password is not saved: you enter it each time you connect." />
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -26,7 +26,12 @@
                 <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="Browse_Click" />
                 <Button Grid.Column="2" Content="Clear" VerticalAlignment="Bottom" Click="Clear_Click" />
             </Grid>
-            <PasswordBox x:Name="PasswordBox" Header="Certificate password" />
+            <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,12,0,0" />
+            <ComboBox x:Name="ThemeBox" Header="Theme" MinWidth="200">
+                <ComboBoxItem Content="Match system" Tag="System" />
+                <ComboBoxItem Content="Light" Tag="Light" />
+                <ComboBoxItem Content="Dark" Tag="Dark" />
+            </ComboBox>
             <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
         </StackPanel>
     </ScrollViewer>

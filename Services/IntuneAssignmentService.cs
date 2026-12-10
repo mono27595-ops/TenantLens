@@ -36,17 +36,9 @@ public sealed class IntuneSearchResult
 /// <summary>Finds the Intune objects that are directly assigned to an Entra ID group.</summary>
 public sealed class IntuneAssignmentService
 {
-    public static readonly string[] Scopes =
-    {
-        "Group.Read.All",
-        "DeviceManagementApps.Read.All",
-        "DeviceManagementConfiguration.Read.All",
-        "DeviceManagementScripts.Read.All",
-        "DeviceManagementServiceConfig.Read.All"
-    };
-
     // Many Intune object types (settings catalog, scripts, update profiles) exist only in beta.
     private const string Base = "https://graph.microsoft.com/beta/";
+    private const string GraphHost = "graph.microsoft.com";
     private const int MaxParallel = 4;
     private const int MaxRetries = 4;
 
@@ -63,7 +55,6 @@ public sealed class IntuneAssignmentService
         new("App protection (Android)", "deviceAppManagement/androidManagedAppProtections"),
         new("App protection (Windows)", "deviceAppManagement/windowsManagedAppProtections"),
         new("iOS provisioning profile", "deviceAppManagement/iosLobAppProvisioningConfigurations"),
-        new("App Control supplemental policy", "deviceAppManagement/wdacSupplementalPolicies"),
         new("eBook", "deviceAppManagement/managedEBooks"),
         new("Policy set", "deviceAppManagement/policySets"),
         new("Configuration profile", "deviceManagement/deviceConfigurations"),
@@ -211,6 +202,7 @@ public sealed class IntuneAssignmentService
                 {
                     Category = area.Category,
                     Name = GetString(obj, area.NameProperty) ?? "(no name)",
+                    ObjectId = GetString(obj, "id") ?? string.Empty,
                     Assignment = Describe(assignment, target, isApp: area.Path == "deviceAppManagement/mobileApps"),
                     GroupName = group.DisplayName,
                     GroupId = group.Id
@@ -320,9 +312,16 @@ public sealed class IntuneAssignmentService
 
     private async Task<JsonDocument> GetAsync(string url, string token, CancellationToken ct, bool eventual = false)
     {
+        // The request carries the access token, so every URL, next-page links included, must be HTTPS on Microsoft Graph.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            || !string.Equals(uri.Host, GraphHost, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HttpRequestException("The server returned a link to another host.");
+        }
+
         for (var attempt = 0; ; attempt++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (eventual)
             {

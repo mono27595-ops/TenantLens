@@ -30,17 +30,18 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 
 ## Configuration
 
-Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with delegated, read-only Microsoft Graph permissions and no client secret. The Intune tab also needs an Intune role that can view the items. The SharePoint access tab also needs a certificate and application permissions on the same app registration, which let it read all sites.
+Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions, and no client secret. No user signs in: the app connects as itself, so whoever has the certificate file and its password can read the whole tenant. Protect them like an admin password.
 
-Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit who can sign in.
+Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit the risk.
 
 ## Run
 
 1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder.
-2. Select **Settings** (the gear icon at the top right) and enter the Tenant ID and Client ID of the app registration. For the SharePoint access tab, also choose the certificate's `.pfx` file and enter its password. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`, with the password encrypted for your Windows account.
-3. Run a search. The first one opens a Windows account window, where you choose the account to use. It can be different from the one you use for Windows.
+2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
+3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate.
+4. Run a search.
 
-The app keeps the sign-in only until it is closed, so restart it to switch accounts.
+To disconnect, select **Connected** and then **Disconnect**. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. The certificate's key is kept in memory only while connected.
 
 Intune assignments and SharePoint access also accept the object ID (GUID) of the group or person instead of its name or address. Email search takes only an email address. Spaces and invisible characters copied along with a value are removed.
 
@@ -54,7 +55,7 @@ If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens
 
 ## Intune assignments
 
-Enter the full group name (case does not matter) or the group's object ID. If several groups share the name, all are searched and the Group ID column tells them apart.
+Enter the full group name (case does not matter) or the group's object ID. If several groups share the name, all are searched and the results include all of them. To search only one, enter its object ID.
 
 Names copied from documents often differ invisibly from the name in Entra ID, for example by a space at the start or end, or an en dash (–) instead of a hyphen (-). If there is no exact match, the app also finds a group whose name differs only in spaces, dash characters or letter case, and says so. Otherwise it suggests groups with similar names.
 

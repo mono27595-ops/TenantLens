@@ -14,6 +14,7 @@ namespace TenantLens;
 /// A result list whose column headers sort it when clicked: once for A to Z, again for Z to A.
 /// Items added while it is sorted go straight to their place, so results that stream in stay in order.
 /// Dragging the line between two column headers changes the column's width in the header and every row.
+/// Right-clicking a row offers to copy any of its fields, or the whole row; Ctrl+C copies the selected row.
 /// </summary>
 internal sealed class SortableResults<T>
 {
@@ -23,12 +24,17 @@ internal sealed class SortableResults<T>
 
     private const double MinColumnWidth = 48;
 
+    /// <summary>The narrowest the column that fills the rest of the width may get before the table scrolls sideways.</summary>
+    private const double MinFillColumnWidth = 200;
+
     private readonly List<Column> _columns = new();
     private readonly Grid _header;
     private readonly ListView _list;
     private Column? _sortedBy;
     private bool _descending;
     private bool _resized;
+    private ScrollViewer? _scroll;
+    private FrameworkElement? _table;
 
     public ObservableCollection<T> Items { get; } = new();
 
@@ -39,6 +45,19 @@ internal sealed class SortableResults<T>
         _header = header;
         _list = list;
         list.ItemsSource = Items;
+        list.ContextRequested += OnContextRequested;
+        var copy = new KeyboardAccelerator { Key = Windows.System.VirtualKey.C, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        copy.Invoked += (_, e) =>
+        {
+            if (_list.SelectedItem is T item)
+            {
+                CopyToClipboard(RowText(item));
+                e.Handled = true;
+            }
+        };
+        list.KeyboardAccelerators.Add(copy);
+        // Otherwise WinUI shows "Ctrl+C" in a tooltip wherever the pointer rests on the list.
+        list.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         list.ContainerContentChanging += (_, e) =>
         {
             if (_resized && e.ItemContainer?.ContentTemplateRoot is Grid row)
@@ -91,7 +110,7 @@ internal sealed class SortableResults<T>
             Height = 16,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Background = (Brush)Application.Current.Resources["TextFillColorDisabledBrush"]
+            Style = (Style)Application.Current.Resources["ColumnResizeLineStyle"]
         });
         ToolTipService.SetToolTip(handle, "Drag to change the column width");
         Grid.SetColumn(handle, index);
@@ -115,11 +134,15 @@ internal sealed class SortableResults<T>
             }
 
             // Keep every column at least the minimum width, including the last one that fills the rest.
+            // When the table can scroll sideways, a column can grow past the window and the table grows with it.
             var others = _header.ColumnDefinitions.Where((c, i) => i != index && i < _header.ColumnDefinitions.Count - 1).Sum(c => c.Width.Value);
             var spacing = _header.ColumnSpacing * (_header.ColumnDefinitions.Count - 1);
-            var max = Math.Max(MinColumnWidth, _header.ActualWidth - others - spacing - MinColumnWidth);
+            var max = _table is not null
+                ? double.MaxValue
+                : Math.Max(MinColumnWidth, _header.ActualWidth - others - spacing - MinColumnWidth);
             var width = Math.Clamp(startWidth + e.GetCurrentPoint(_header).Position.X - startX, MinColumnWidth, max);
             _header.ColumnDefinitions[index].Width = new GridLength(width);
+            UpdateTableWidth();
             foreach (var row in RealizedRows())
             {
                 CopyWidths(row);
@@ -159,6 +182,88 @@ internal sealed class SortableResults<T>
         for (var i = 0; i < count; i++)
         {
             row.ColumnDefinitions[i].Width = _header.ColumnDefinitions[i].Width;
+        }
+    }
+
+    /// <summary>Shows a menu to copy a field or the whole row of the item that was right-clicked.</summary>
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if ((args.OriginalSource as FrameworkElement)?.DataContext is not T item)
+        {
+            return;
+        }
+
+        _list.SelectedItem = item;
+        var menu = new MenuFlyout();
+        foreach (var column in _columns)
+        {
+            var value = column.Value(item) ?? string.Empty;
+            var copyField = new MenuFlyoutItem { Text = "Copy " + column.Title, IsEnabled = value.Length > 0 };
+            ToolTipService.SetToolTip(copyField, value.Length > 200 ? value[..200] + "…" : value);
+            copyField.Click += (_, _) => CopyToClipboard(value);
+            menu.Items.Add(copyField);
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var copyRow = new MenuFlyoutItem { Text = "Copy row", KeyboardAcceleratorTextOverride = "Ctrl+C" };
+        copyRow.Click += (_, _) => CopyToClipboard(RowText(item));
+        menu.Items.Add(copyRow);
+
+        MenuTheme.Apply(menu, _list);
+        if (args.TryGetPosition(_list, out var point))
+        {
+            menu.ShowAt(_list, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        }
+        else
+        {
+            menu.ShowAt(_list.ContainerFromItem(item) as FrameworkElement ?? _list);
+        }
+        args.Handled = true;
+    }
+
+    /// <summary>The fields of a row separated by tabs, so it pastes into separate cells in Excel. Line breaks become "; ".</summary>
+    private string RowText(T item) =>
+        string.Join("\t", _columns.Select(c => (c.Value(item) ?? string.Empty).Replace("\r\n", "; ").Replace("\n", "; ").Replace("\t", " ")));
+
+    private static void CopyToClipboard(string text)
+    {
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetText(text);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        // Keeps the text on the clipboard after the app is closed.
+        Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+    }
+
+    /// <summary>
+    /// Makes the table as wide as the window when its columns fit, and otherwise as wide as the columns need,
+    /// with a horizontal scroll bar.
+    /// </summary>
+    /// <param name="scroll">A ScrollViewer that scrolls only sideways and holds the table.</param>
+    /// <param name="table">The element holding the header and the list.</param>
+    public void EnableHorizontalScroll(ScrollViewer scroll, FrameworkElement table)
+    {
+        _scroll = scroll;
+        _table = table;
+        scroll.SizeChanged += (_, _) => UpdateTableWidth();
+        _header.SizeChanged += (_, _) => UpdateTableWidth();
+    }
+
+    private void UpdateTableWidth()
+    {
+        if (_scroll is null || _table is null || _scroll.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Fixed columns at their width, the filling column at its minimum, plus the gaps and the margins around the header.
+        var columns = _header.ColumnDefinitions;
+        var needed = columns.Sum(c => c.Width.IsAbsolute ? c.Width.Value : MinFillColumnWidth)
+            + _header.ColumnSpacing * (columns.Count - 1);
+        var margins = _table.ActualWidth > 0 && _header.ActualWidth > 0 ? _table.ActualWidth - _header.ActualWidth : 56;
+        var width = Math.Max(_scroll.ActualWidth, needed + margins);
+        if (Math.Abs(_table.Width - width) > 0.5 || double.IsNaN(_table.Width))
+        {
+            _table.Width = width;
         }
     }
 
@@ -226,6 +331,17 @@ internal sealed class SortableResults<T>
     {
         var result = Compare.Compare(_sortedBy!.Value(a), _sortedBy.Value(b));
         return _descending ? -result : result;
+    }
+}
+
+/// <summary>Menus open in a separate layer, so they are given the theme of the element they belong to.</summary>
+internal static class MenuTheme
+{
+    public static void Apply(MenuFlyout menu, FrameworkElement owner)
+    {
+        var style = new Style(typeof(MenuFlyoutPresenter));
+        style.Setters.Add(new Setter(FrameworkElement.RequestedThemeProperty, owner.ActualTheme));
+        menu.MenuFlyoutPresenterStyle = style;
     }
 }
 

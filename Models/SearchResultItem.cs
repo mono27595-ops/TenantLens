@@ -1,6 +1,6 @@
 namespace TenantLens.Models;
 
-public class SearchResultItem
+public sealed class SearchResultItem
 {
     public string ObjectType { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;

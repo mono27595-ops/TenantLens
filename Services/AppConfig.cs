@@ -1,7 +1,5 @@
 using System;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -9,46 +7,20 @@ namespace TenantLens.Services;
 
 /// <summary>
 /// Remembers the connection settings between launches, in %LOCALAPPDATA%\TenantLens\config.json.
-/// The Tenant ID, Client ID and certificate path are not secrets. The certificate password is encrypted with
-/// Windows (DPAPI), so only the same Windows user on the same PC can read it.
+/// The Tenant ID, Client ID and certificate path are not secrets. The certificate password is never saved:
+/// it is asked for at every connection, so the .pfx file alone cannot be used.
 /// </summary>
 public sealed class AppConfig
 {
-    // Ties the encrypted password to this app, so another program cannot just ask DPAPI to decrypt it by accident.
-    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("TenantLens certificate password");
-
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
     public string? CertificatePath { get; set; }
-    private string? ProtectedPassword { get; set; }
+
+    /// <summary>The app's colors: "System" (the default, matching Windows), "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
 
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TenantLens", "config.json");
-
-    public string CertificatePassword
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(ProtectedPassword))
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                var bytes = ProtectedData.Unprotect(Convert.FromBase64String(ProtectedPassword), Entropy, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(bytes);
-            }
-            catch (Exception ex) when (ex is CryptographicException or FormatException)
-            {
-                // Saved by another Windows user or on another PC.
-                return string.Empty;
-            }
-        }
-        set => ProtectedPassword = string.IsNullOrEmpty(value)
-            ? null
-            : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
-    }
 
     public static AppConfig Load()
     {
@@ -56,13 +28,21 @@ public sealed class AppConfig
         {
             if (File.Exists(FilePath) && JsonNode.Parse(File.ReadAllText(FilePath)) is JsonObject json)
             {
-                return new AppConfig
+                var config = new AppConfig
                 {
                     TenantId = (string?)json["TenantId"],
                     ClientId = (string?)json["ClientId"],
                     CertificatePath = (string?)json["CertificatePath"],
-                    ProtectedPassword = (string?)json["CertificatePassword"]
+                    Theme = (string?)json["Theme"] is "Light" or "Dark" ? (string)json["Theme"]! : "System"
                 };
+
+                // Earlier versions saved the certificate password. Rewrite the file without it.
+                if (json.ContainsKey("CertificatePassword"))
+                {
+                    config.Save();
+                }
+
+                return config;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
@@ -83,7 +63,7 @@ public sealed class AppConfig
                 ["TenantId"] = TenantId,
                 ["ClientId"] = ClientId,
                 ["CertificatePath"] = CertificatePath,
-                ["CertificatePassword"] = ProtectedPassword
+                ["Theme"] = Theme
             };
             File.WriteAllText(FilePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }

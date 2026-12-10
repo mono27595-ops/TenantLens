@@ -30,6 +30,13 @@
                 </StackPanel>
             </Grid>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                <!-- Connects with the certificate. When connected, it shows the status and opens a menu to disconnect. -->
+                <Button x:Name="ConnectButton" Height="32" Padding="11,0" Margin="0,0,4,0" Click="ConnectButton_Click" AutomationProperties.Name="Connect" ToolTipService.ToolTip="Connect to the tenant with the app's certificate">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="ConnectIcon" Glyph="&#xE71B;" FontSize="14" />
+                        <TextBlock x:Name="ConnectText" Text="Connect" FontSize="13" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="SettingsButton" Style="{StaticResource TitleBarIconButtonStyle}" AutomationProperties.Name="Settings" Click="SettingsButton_Click" ToolTipService.ToolTip="Settings">
                     <FontIcon Glyph="&#xE713;" FontSize="16" />
                 </Button>
@@ -97,6 +104,9 @@
 
                 <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                     <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="EmailTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="EmailTable" HorizontalAlignment="Left">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="40" />
                             <RowDefinition Height="*" />
@@ -131,7 +141,10 @@
                             </ListView.ItemTemplate>
                         </ListView>
 
-                        <StackPanel x:Name="EmptyResultsPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="EmptyResultsPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
                             <TextBlock x:Name="EmailEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             <TextBlock x:Name="EmailEmptyDetail" Text="Enter an email address to see which users and groups use it as a primary address or alias." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
@@ -190,6 +203,9 @@
 
                 <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                     <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="IntuneTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="IntuneTable" HorizontalAlignment="Left">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="40" />
                             <RowDefinition Height="*" />
@@ -199,8 +215,8 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="180" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
                                     <ColumnDefinition Width="270" />
+                                    <ColumnDefinition Width="220" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
                         </Border>
@@ -212,19 +228,22 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="180" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="220" />
                                             <ColumnDefinition Width="270" />
+                                            <ColumnDefinition Width="220" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Category}" Style="{StaticResource ResultCellStyle}" />
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Assignment}" Style="{StaticResource ResultCellStyle}" />
-                                        <TextBlock Grid.Column="3" Text="{Binding GroupId}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding ObjectId}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Assignment}" Style="{StaticResource ResultCellStyle}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
 
-                        <StackPanel x:Name="IntuneEmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="IntuneEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
                             <TextBlock x:Name="IntuneEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             <TextBlock x:Name="IntuneEmptyDetail" Text="Enter a security group name to see which Intune apps, policies and scripts are assigned to it." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
@@ -287,6 +306,9 @@
 
                 <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                     <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="SharePointTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="SharePointTable" HorizontalAlignment="Left">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="40" />
                             <RowDefinition Height="*" />
@@ -324,7 +346,10 @@
                             </ListView.ItemTemplate>
                         </ListView>
 
-                        <StackPanel x:Name="SharePointEmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="SharePointEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
                             <TextBlock x:Name="SharePointEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             <TextBlock x:Name="SharePointEmptyDetail" Text="Enter a person's email or UPN to see the SharePoint sites, libraries, folders and files they can access." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
