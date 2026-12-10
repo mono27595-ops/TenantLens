@@ -203,7 +203,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var service = new GraphSearchService(GraphTokenAsync);
-            var found = await service.SearchAsync(email);
+            var found = await service.SearchAsync(email, CancellationToken.None);
             _results.Clear();
             foreach (var item in found)
             {
@@ -589,7 +589,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var (headers, rows) = results.ToTable(extra);
-            await Task.Run(() => XlsxWriter.Write(file.Path, name, headers, rows));
+            await Task.Run(() => XlsxWriter.Write(file.Path, name, headers, rows), CancellationToken.None);
             status.Text = $"Exported {rows.Count:N0} row(s) to {file.Path}.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -667,7 +667,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var service = new IntuneAssignmentService(GraphTokenAsync);
-            ShowIntuneResult(groupName, await service.SearchAsync(groupName));
+            ShowIntuneResult(groupName, await service.SearchAsync(groupName, CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -789,11 +789,12 @@ public sealed partial class MainWindow : Window
     private async Task RunSharePointSearchAsync()
     {
         // While a search runs, the button stops it.
-        if (_sharePointScan is not null)
+        if (_sharePointScan is { } running)
         {
-            _sharePointScan.Cancel();
+            // Shown before the await: the scan may end while cancelling, and its cleanup re-enables the button.
             SharePointSearchButton.IsEnabled = false;
             SharePointStatusText.Text = "Stopping...";
+            await running.CancelAsync();
             return;
         }
 
