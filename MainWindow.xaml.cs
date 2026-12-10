@@ -8,6 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -33,6 +34,7 @@ public sealed partial class MainWindow : Window
     private readonly AppOnlyAuthService _appAuth = new();
     private CancellationTokenSource? _sharePointScan;
     private bool _connecting;
+    private RectInt32 _titleBarPassthrough;
 
     private const string Author = "Łukasz \"Mono\" Gryz";
     private const string RepositoryUrl = "https://github.com/mono27595-ops/TenantLens";
@@ -80,6 +82,7 @@ public sealed partial class MainWindow : Window
             titleBar.ButtonBackgroundColor = Colors.Transparent;
             titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
             SetTitleBar(TitleBarArea);
+            TitleBarButtons.LayoutUpdated += (_, _) => UpdateTitleBarPassthrough();
             appWindow.SetIcon(AssetPath("TenantLens.ico"));
             RootGrid.Loaded += (_, _) =>
             {
@@ -114,6 +117,36 @@ public sealed partial class MainWindow : Window
         {
             CaptionButtonsColumn.Width = new GridLength(inset);
         }
+    }
+
+    /// <summary>
+    /// Tells Windows that the Connect, Settings and About buttons take clicks. With the content extended into the
+    /// title bar, Windows can otherwise treat that strip as the part that drags the window, and a click on a
+    /// button then does nothing. Runs after every layout, because the buttons move when the window or the
+    /// Connect button's text changes size.
+    /// </summary>
+    private void UpdateTitleBarPassthrough()
+    {
+        if (TitleBarButtons.XamlRoot is not { } root || TitleBarButtons.ActualWidth == 0)
+        {
+            return;
+        }
+
+        var scale = root.RasterizationScale;
+        var bounds = TitleBarButtons.TransformToVisual(null).TransformBounds(
+            new Windows.Foundation.Rect(0, 0, TitleBarButtons.ActualWidth, TitleBarButtons.ActualHeight));
+        var rect = new RectInt32(
+            (int)Math.Round(bounds.X * scale),
+            (int)Math.Round(bounds.Y * scale),
+            (int)Math.Round(bounds.Width * scale),
+            (int)Math.Round(bounds.Height * scale));
+        if (rect.Equals(_titleBarPassthrough))
+        {
+            return;
+        }
+
+        _titleBarPassthrough = rect;
+        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, new[] { rect });
     }
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)

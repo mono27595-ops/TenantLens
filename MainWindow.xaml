@@ -29,7 +29,7 @@
                     <TextBlock Text="Tenant Lens" FontFamily="Segoe UI Variable Text" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,8,0">
+            <StackPanel x:Name="TitleBarButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,8,0">
                 <!-- Connects with the certificate. When connected, it shows the status and opens a menu to disconnect. -->
                 <Button x:Name="ConnectButton" Height="32" Padding="11,0" Margin="0,0,4,0" Click="ConnectButton_Click" AutomationProperties.Name="Connect" ToolTipService.ToolTip="Connect to the tenant with the app's certificate">
                     <StackPanel Orientation="Horizontal" Spacing="8">
