@@ -30,10 +30,10 @@ public sealed class AppConfig
             {
                 var config = new AppConfig
                 {
-                    TenantId = (string?)json["TenantId"],
-                    ClientId = (string?)json["ClientId"],
-                    CertificatePath = (string?)json["CertificatePath"],
-                    Theme = (string?)json["Theme"] is "Light" or "Dark" ? (string)json["Theme"]! : "System"
+                    TenantId = (string?)json[nameof(TenantId)],
+                    ClientId = (string?)json[nameof(ClientId)],
+                    CertificatePath = (string?)json[nameof(CertificatePath)],
+                    Theme = (string?)json[nameof(Theme)] is ("Light" or "Dark") and var theme ? theme : "System"
                 };
 
                 // Earlier versions saved the certificate password. Rewrite the file without it.
@@ -60,10 +60,10 @@ public sealed class AppConfig
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             var json = new JsonObject
             {
-                ["TenantId"] = TenantId,
-                ["ClientId"] = ClientId,
-                ["CertificatePath"] = CertificatePath,
-                ["Theme"] = Theme
+                [nameof(TenantId)] = TenantId,
+                [nameof(ClientId)] = ClientId,
+                [nameof(CertificatePath)] = CertificatePath,
+                [nameof(Theme)] = Theme
             };
             File.WriteAllText(FilePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }

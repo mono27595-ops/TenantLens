@@ -53,7 +53,7 @@ public sealed class GraphSearchService
     private static string Url(string collection, string filter, string select, bool count) =>
         $"{collection}?{(count ? "$count=true&" : string.Empty)}$filter={Uri.EscapeDataString(filter)}&$select={select}&$top=50";
 
-    private async Task QueryAsync(
+    private static async Task QueryAsync(
         string path,
         string objectType,
         string email,

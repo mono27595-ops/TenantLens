@@ -12,6 +12,8 @@
     <!-- Includes the interface resources when publishing -->
     <EnableMsixTooling>true</EnableMsixTooling>
     <Nullable>enable</Nullable>
+    <!-- Lets CsWinRT generate the marshalling code that trimmed builds need for collections passed to WinRT. The app's own code has no unsafe blocks. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <Version>1.0.0</Version>
     <Authors>Mono</Authors>

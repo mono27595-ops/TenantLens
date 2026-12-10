@@ -554,7 +554,7 @@ public sealed class SharePointAccessService
             var requests = new JsonArray();
             foreach (var i in pending)
             {
-                requests.Add(new JsonObject
+                requests.Add((JsonNode)new JsonObject
                 {
                     ["id"] = i.ToString(),
                     ["method"] = "GET",
