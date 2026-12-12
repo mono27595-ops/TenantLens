@@ -40,12 +40,16 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.9457]" />
     <PackageReference Include="Microsoft.Identity.Client" Version="[4.93.0]" />
   </ItemGroup>
-  <!-- Used by build.ps1 to pack the trimmed copies of the two large Windows libraries. -->
+  <!-- Used by build.ps1. The trimmed build in $(TrimmedLibraries) shows what the app uses: libraries it removed
+       completely are left out, and every other library is replaced by its trimmed copy. The app's own code is kept as built.
+       WinRT.Runtime is kept whole: its trimmed copy subclasses System.Type as trimmed with the runtime, and the app runs
+       on the full runtime, where that copy fails to load. -->
   <Target Name="UseTrimmedLibraries" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(TrimmedLibraries)' != ''">
     <ItemGroup>
-      <_LargeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Windows.SDK.NET.dll' or '%(Filename)%(Extension)' == 'Microsoft.WinUI.dll'" />
-      <ResolvedFileToPublish Remove="@(_LargeLibrary)" />
-      <ResolvedFileToPublish Include="@(_LargeLibrary->'$(TrimmedLibraries)/%(Filename)%(Extension)')" RelativePath="%(Filename)%(Extension)" PostprocessAssembly="true" />
+      <_Library Include="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.dll' and '%(Filename)' != '$(AssemblyName)' and '%(Filename)' != 'WinRT.Runtime'" />
+      <_UsedLibrary Include="@(_Library)" Condition="Exists('$(TrimmedLibraries)/%(Filename)%(Extension)')" />
+      <ResolvedFileToPublish Remove="@(_Library)" />
+      <ResolvedFileToPublish Include="@(_UsedLibrary->'$(TrimmedLibraries)/%(Filename)%(Extension)')" RelativePath="%(Filename)%(Extension)" PostprocessAssembly="true" />
     </ItemGroup>
   </Target>
 </Project>
