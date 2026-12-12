@@ -5,6 +5,25 @@
   </picture>
 </h1>
 
+<p>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0078D4"></a>
+  <a href="TenantLens.csproj"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-v1.0.0-E05D44"></a>
+  <a href="docs/entra-setup.md"><img alt="Docs: setup guide" src="https://img.shields.io/badge/docs-setup%20guide-4C1"></a>
+  <a href="docs/project-principles.md"><img alt="Docs: principles" src="https://img.shields.io/badge/docs-principles-4C1"></a>
+  <a href="docs/project-structure.md"><img alt="Docs: structure" src="https://img.shields.io/badge/docs-structure-4C1"></a>
+  <br>
+  <a href="#prerequisites"><img alt="Platform: Windows 10 1809+ x64" src="https://img.shields.io/badge/platform-Windows%2010%201809%2B%20x64-0078D4"></a>
+  <a href="https://learn.microsoft.com/dotnet/core/whats-new/dotnet-8/overview"><img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white"></a>
+  <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img alt="WinUI 3" src="https://img.shields.io/badge/UI-WinUI%203-0078D4"></a>
+  <a href="https://learn.microsoft.com/graph/overview"><img alt="Microsoft Graph" src="https://img.shields.io/badge/data-Microsoft%20Graph-0078D4"></a>
+  <br>
+  <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
+  <a href="https://www.anthropic.com/claude"><img alt="AI model: Claude Opus 5.5" src="https://img.shields.io/badge/AI%20model-Claude%20Opus%205.5-D97757?logo=anthropic&logoColor=white"></a>
+  <a href=".github/workflows/sonar.yml"><img alt="Code analysis: SonarQube Cloud" src="https://img.shields.io/badge/code%20analysis-SonarQube%20Cloud-126ED3?logo=sonarqubecloud&logoColor=white"></a>
+  <a href=".github/workflows/sonar.yml"><img alt="CI: GitHub Actions" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
+  <a href="tests/TenantLens.Tests"><img alt="Tests: xUnit" src="https://img.shields.io/badge/tests-xUnit-5E2B97"></a>
+</p>
+
 A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft gui. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
 
 | Tab | What it does |
