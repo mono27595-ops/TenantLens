@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
 
     private const string Author = "Łukasz \"Mono\" Gryz";
     private const string RepositoryUrl = "https://github.com/mono27595-ops/TenantLens";
+    private const string SetupGuideUrl = RepositoryUrl + "/blob/master/docs/entra-setup.md";
 
     private const int MinWidth = 560;
     private const int DefaultWidth = 1100;
@@ -63,6 +64,64 @@ public sealed partial class MainWindow : Window
         ConfigureWindow();
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
         ApplyTheme();
+        if (_config.IsFirstRun)
+        {
+            RootGrid.Loaded += ShowWelcome;
+        }
+    }
+
+    /// <summary>
+    /// On the first start, points to the setup guide: the app cannot connect until the tenant has an app
+    /// registration with a certificate. Saving the settings file afterwards keeps it from showing again.
+    /// </summary>
+    private async void ShowWelcome(object sender, RoutedEventArgs e)
+    {
+        RootGrid.Loaded -= ShowWelcome;
+        try
+        {
+            var panel = new StackPanel { Spacing = 8, MaxWidth = 460 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Before Tenant Lens can connect, your tenant needs an app registration in Entra ID with a "
+                    + "certificate and read-only application permissions. The setup guide shows each step and "
+                    + "which permissions each tab needs.",
+                TextWrapping = TextWrapping.Wrap
+            });
+            panel.Children.Add(new HyperlinkButton
+            {
+                Content = "Open the setup guide",
+                NavigateUri = new Uri(SetupGuideUrl),
+                Padding = new Thickness(0),
+                Margin = new Thickness(0, 4, 0, 4)
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = "When the app registration is ready, enter its IDs and the certificate file in Settings. "
+                    + "The guide is also linked in About.",
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            var dialog = new ContentDialog
+            {
+                Title = "Welcome to Tenant Lens",
+                Content = panel,
+                PrimaryButtonText = "Open Settings",
+                CloseButtonText = "Later",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = Content.XamlRoot,
+                RequestedTheme = RootGrid.RequestedTheme
+            };
+            var result = await dialog.ShowAsync();
+            _config.Save();
+            if (result == ContentDialogResult.Primary)
+            {
+                await ShowSettingsAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "The welcome message could not be shown: " + ex.Message;
+        }
     }
 
     private IntPtr WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -754,7 +813,14 @@ public sealed partial class MainWindow : Window
             Content = RepositoryUrl.Replace("https://", string.Empty),
             NavigateUri = new Uri(RepositoryUrl),
             Padding = new Thickness(0),
-            Margin = new Thickness(0, 8, 0, 8)
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+        panel.Children.Add(new HyperlinkButton
+        {
+            Content = "Setup guide",
+            NavigateUri = new Uri(SetupGuideUrl),
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 0, 8)
         });
         panel.Children.Add(new TextBlock
         {

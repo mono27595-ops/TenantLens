@@ -19,6 +19,9 @@ public sealed class AppConfig
     /// <summary>The app's colors: "System" (the default, matching Windows), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
 
+    /// <summary>True when there was no settings file yet, so the app has not been started on this PC before.</summary>
+    public bool IsFirstRun { get; private init; }
+
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TenantLens", "config.json");
 
@@ -27,9 +30,14 @@ public sealed class AppConfig
     /// <summary>Reads the settings from a given file. Tests use it with a temporary file.</summary>
     internal static AppConfig Load(string filePath)
     {
+        if (!File.Exists(filePath))
+        {
+            return new AppConfig { IsFirstRun = true };
+        }
+
         try
         {
-            if (File.Exists(filePath) && JsonNode.Parse(File.ReadAllText(filePath)) is JsonObject json)
+            if (JsonNode.Parse(File.ReadAllText(filePath)) is JsonObject json)
             {
                 var config = new AppConfig
                 {

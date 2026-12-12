@@ -26,6 +26,18 @@ public sealed class AppConfigTests : IDisposable
         Assert.Null(config.ClientId);
         Assert.Null(config.CertificatePath);
         Assert.Equal("System", config.Theme);
+        Assert.True(config.IsFirstRun);
+    }
+
+    [Fact]
+    public void Saving_empty_settings_ends_the_first_run()
+    {
+        AppConfig.Load(_file).Save(_file);
+
+        var config = AppConfig.Load(_file);
+
+        Assert.False(config.IsFirstRun);
+        Assert.Null(config.TenantId);
     }
 
     [Fact]
@@ -40,6 +52,7 @@ public sealed class AppConfigTests : IDisposable
         Assert.Equal("0c1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8", config.ClientId);
         Assert.Equal(@"C:\certs\TenantLens.pfx", config.CertificatePath);
         Assert.Equal("Dark", config.Theme);
+        Assert.False(config.IsFirstRun);
     }
 
     [Fact]
@@ -81,6 +94,8 @@ public sealed class AppConfigTests : IDisposable
 
         Assert.Null(config.TenantId);
         Assert.Equal("System", config.Theme);
+        // The file exists, so the app has run before: the welcome is not shown again.
+        Assert.False(config.IsFirstRun);
     }
 
     [Fact]

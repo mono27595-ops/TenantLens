@@ -36,7 +36,7 @@ Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissio
 
 ## Run
 
-1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder.
+1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide.
 2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
 3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate.
 4. Run a search.
@@ -91,6 +91,10 @@ Things to know:
 - Only document libraries are checked, not SharePoint lists.
 - Access through admin roles, such as SharePoint Administrator, is not listed.
 - If a site, library or SharePoint group cannot be read, a warning names it and the remaining results are still shown.
+
+## Development
+
+[Project structure](docs/project-structure.md) describes the folders and files, and [Project principles](docs/project-principles.md) lists the rules every change follows.
 
 ## License
 

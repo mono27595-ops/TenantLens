@@ -13,6 +13,9 @@ Menu names in the admin centers can change slightly over time.
 
 You need an account that can create app registrations and grant admin consent for Microsoft Graph and SharePoint. Use it only for this setup, not for running the app.
 
+- **Cloud Application Administrator** (or Application Administrator) can create the app registration and upload the certificate.
+- Admin consent for **Microsoft Graph application permissions** needs **Privileged Role Administrator** or Global Administrator. If you use Privileged Identity Management, activate the role only for this step.
+
 ## 1. Register the app
 
 1. In the [Entra admin center](https://entra.microsoft.com), go to **App registrations > New registration** and enter a name, for example `Tenant Lens`.
@@ -39,7 +42,7 @@ Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
 
 This creates two files:
 
-- `TenantLens.pfx` holds the private key. Keep it only on the admin's PC, in a folder other users cannot read, and use a long, unique password. Do not email it or put it in a shared or synced folder.
+- `TenantLens.pfx` holds the private key. Keep it only on the admin's PC, in a folder other users cannot read, and use a long, unique password. Do not email it or put it in a shared or synced folder, or in a Git repository.
 - `TenantLens.cer` holds only the public key, which you upload in the next step.
 
 The last command removes the certificate from the Windows certificate store, so the `.pfx` file is the only copy. A short lifetime limits the damage if the file and password are stolen. Create a new certificate before it expires.
@@ -89,7 +92,7 @@ Add only the permissions for the tabs you need, and never one that contains `Wri
 
 ## 5. Connect
 
-1. In Tenant Lens, select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID from step 1, choose `TenantLens.pfx` under **Certificate file** and select **Save**.
+1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start), enter the Tenant ID and Client ID from step 1, choose `TenantLens.pfx` under **Certificate file** and select **Save**.
 2. Select **Connect** and enter the certificate's password. The button shows **Connected** when the tenant accepts the certificate.
 
 The password is never saved. Tenant Lens asks for it at every connection, and keeps the certificate's key in memory only until you disconnect or close the app.

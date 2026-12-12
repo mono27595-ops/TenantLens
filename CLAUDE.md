@@ -15,7 +15,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`; one class per file
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`)
 - `Services/`: auth, Graph searches, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
-- `Assets/`: icon and logo; `docs/`: project principles, Entra setup guide and README images
+- `Assets/`: icon and logo; `docs/`: project principles, project structure, Entra setup guide and README images
 - `tests/TenantLens.Tests/`: xUnit tests; `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
 - `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
 

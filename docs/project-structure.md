@@ -1,0 +1,80 @@
+# Project structure
+
+Tenant Lens is one WinUI 3 desktop project (`TenantLens.csproj`) with an xUnit test project next to it. The window and controls sit in `Views/` and `Controls/`. Everything that talks to Microsoft Graph and SharePoint, or reads and writes files, sits in `Services/` and `Models/`, which use no WinUI types, so the tests can compile them on their own.
+
+```
+TenantLens/
+├── App.xaml, App.xaml.cs        Startup: opens the main window, writes error.log on a crash
+├── SingleFileSupport.cs         Lets the Windows App Runtime start from the single-file .exe
+├── app.manifest                 Windows versions supported and per-monitor DPI awareness
+├── TenantLens.csproj            Project settings and exact package versions
+├── packages.lock.json           Every package version and hash, for all app builds
+├── global.json                  .NET SDK version used to build
+├── build.ps1                    Release build: dist\TenantLens\TenantLens.exe
+├── Views/                       Windows and dialogs
+├── Controls/                    Reusable UI pieces
+├── Models/                      Result rows shown in the tables
+├── Services/                    Sign-in, Graph and SharePoint queries, settings, Excel export
+├── Assets/                      App icon and logo
+├── docs/                        Documentation and README images
+├── tests/TenantLens.Tests/      Unit tests for Services/ and Models/
+└── .github/workflows/sonar.yml  Tests and SonarQube Cloud analysis on every push and pull request
+```
+
+## Views
+
+| File | Purpose |
+| --- | --- |
+| `MainWindow.xaml(.cs)` | The main window with the Email search, Intune assignments and SharePoint access tabs, the title bar buttons (Settings, About, Connect) and Excel export. |
+| `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate file and theme. |
+
+## Controls
+
+| File | Purpose |
+| --- | --- |
+| `SortableResults.cs` | Result table whose column headers sort it; new rows go straight to their sorted place. |
+| `ColumnResizeHandle.cs` | The handle between two column headers that changes a column's width. |
+| `MenuTheme.cs` | Gives menus the theme of the element they open from. |
+
+## Models
+
+| File | Purpose |
+| --- | --- |
+| `SearchResultItem.cs` | A row of the Email search results. |
+| `IntuneAssignmentItem.cs` | A row of the Intune assignments results. |
+| `SharePointAccessItem.cs` | A row of the SharePoint access results. |
+
+## Services
+
+| File | Purpose |
+| --- | --- |
+| `AppOnlyAuthService.cs` | Signs in as the application with the certificate (MSAL) and gives tokens for Graph and SharePoint. |
+| `GraphSearchService.cs` | Email search: users and groups that use an address. |
+| `IntuneAssignmentService.cs` | Intune assignments: finds the group, then reads each Intune area (Graph beta). |
+| `SharePointAccessService.cs` | SharePoint access: goes through sites, libraries, folders and files and checks their permissions. |
+| `AccessMatcher.cs` | Decides whether a SharePoint permission applies to the person, and how. |
+| `InputText.cs` | Cleans and checks typed or pasted values before they are used in a query. |
+| `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`. |
+| `XlsxWriter.cs` | Writes results to an `.xlsx` file, every cell as text. |
+
+## Docs
+
+| File | Purpose |
+| --- | --- |
+| `entra-setup.md` | Tenant setup: app registration, certificate, permissions and why each is needed. |
+| `project-principles.md` | The rules every change follows: read-only, least privilege, no secrets, data stays local. |
+| `project-structure.md` | This file. |
+| `images/` | README banners for light and dark themes. |
+
+## Tests
+
+| File | Purpose |
+| --- | --- |
+| `TenantLens.Tests.csproj` | Compiles `Services/` and `Models/` directly, without WinUI. Has its own `packages.lock.json`. |
+| `*Tests.cs` | One test class per service. |
+| `Fakes/FakeGraph.cs` | Stands in for Graph and SharePoint, so no test calls a real tenant. |
+| `TempFolder.cs` | A temporary folder per test, so tests never touch the user's real files. |
+
+## Build output
+
+`bin/`, `obj/`, `dist/` and `TestResults/` are created by builds and test runs. They are not in Git.
