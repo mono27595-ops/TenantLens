@@ -23,7 +23,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Restore: `dotnet restore`
 - Build: `dotnet build`
 - Run: `dotnet run`
-- Release single-file exe: `./build-small.ps1` (writes `dist\TenantLens\TenantLens.exe`)
+- Release single-file exe: `./build.ps1` (writes `dist\TenantLens\TenantLens.exe`)
 - Update a package: change its exact `[x.y.z]` version in `TenantLens.csproj`, then `dotnet restore --force-evaluate`
 - Test all: `dotnet test tests/TenantLens.Tests`
 - Test one class or test: `dotnet test tests/TenantLens.Tests --filter "FullyQualifiedName~InputTextTests"`
@@ -39,8 +39,8 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 
 ## Dependencies and lock files
 - Package versions are pinned exactly and locked with `RestorePackagesWithLockFile`
-- `packages.lock.json` is for normal builds. `packages.publish.lock.json` is for trimmed or single-file builds (used by `build-small.ps1`, which restores in locked mode)
-- After changing packages, regenerate both lock files
+- One `packages.lock.json` serves every app build: `EnableTrimAnalyzer` makes normal builds restore the trimming package too, so they match `build.ps1` (which restores in locked mode)
+- After changing packages, run `dotnet restore --force-evaluate` for the app and for the test project
 
 ## Code style (from existing code)
 - File-scoped namespaces (`namespace TenantLens.Services;`), explicit `using` lines

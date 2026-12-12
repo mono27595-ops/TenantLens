@@ -23,8 +23,9 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Exact package versions are recorded in packages.lock.json, so a build cannot pick up a different release unnoticed. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <!-- The builds of build-small.ps1 also use the trimming tools package, so they have their own lock file. -->
-    <NuGetLockFilePath Condition="'$(PublishTrimmed)' == 'true' or '$(PublishSingleFile)' == 'true'">packages.publish.lock.json</NuGetLockFilePath>
+    <!-- Shows trimming warnings in every build, not only in build.ps1. It also makes every build restore the trimming
+         tools package, so normal and trimmed builds share one lock file. -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <!-- The test project and its results are not part of the app. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;TestResults\**</DefaultItemExcludes>
   </PropertyGroup>
@@ -39,7 +40,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.9457]" />
     <PackageReference Include="Microsoft.Identity.Client" Version="[4.93.0]" />
   </ItemGroup>
-  <!-- Used by build-small.ps1 to pack the trimmed copies of the two large Windows libraries. -->
+  <!-- Used by build.ps1 to pack the trimmed copies of the two large Windows libraries. -->
   <Target Name="UseTrimmedLibraries" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(TrimmedLibraries)' != ''">
     <ItemGroup>
       <_LargeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Windows.SDK.NET.dll' or '%(Filename)%(Extension)' == 'Microsoft.WinUI.dll'" />
