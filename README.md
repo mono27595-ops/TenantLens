@@ -31,19 +31,25 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 - Windows 10 1809 or later (x64)
 - .NET 10 Runtime (x64):
 
+  Download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe)
+
+  Or install it with winget:
+
   ```
   winget install -e --id Microsoft.DotNet.Runtime.10
   ```
 
-  Or download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe)
+- Windows App Runtime 2.7.2 or later (x64):
 
-- Windows App Runtime 2.7.2 or later (x64). Download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe)
+  Download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe)
 
-  Or use winget, once `winget show --id Microsoft.WindowsAppRuntime.2` lists version 2.7.2 or later (it may lag behind Microsoft's download):
+  Or install it with winget:
 
   ```
   winget install -e --id Microsoft.WindowsAppRuntime.2
   ```
+
+  winget can lag behind Microsoft's download. If `winget show --id Microsoft.WindowsAppRuntime.2` lists a version older than 2.7.2, use the download link: Tenant Lens does not start with an older runtime.
 
 ## Configuration
 
