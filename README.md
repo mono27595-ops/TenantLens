@@ -7,11 +7,6 @@
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0078D4"></a>
-  <a href="TenantLens.csproj"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-v1.0.0-E05D44"></a>
-  <a href="docs/entra-setup.md"><img alt="Docs: setup guide" src="https://img.shields.io/badge/docs-setup%20guide-4C1"></a>
-  <a href="docs/project-principles.md"><img alt="Docs: principles" src="https://img.shields.io/badge/docs-principles-4C1"></a>
-  <a href="docs/project-structure.md"><img alt="Docs: structure" src="https://img.shields.io/badge/docs-structure-4C1"></a>
-  <br>
   <a href="#prerequisites"><img alt="Platform: Windows 10 1809+ x64" src="https://img.shields.io/badge/platform-Windows%2010%201809%2B%20x64-0078D4"></a>
   <a href="https://learn.microsoft.com/dotnet/core/whats-new/dotnet-8/overview"><img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white"></a>
   <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img alt="WinUI 3" src="https://img.shields.io/badge/UI-WinUI%203-0078D4"></a>
