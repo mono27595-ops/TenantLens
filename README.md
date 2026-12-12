@@ -12,7 +12,6 @@
   <a href="https://learn.microsoft.com/graph/overview"><img alt="Microsoft Graph" src="https://img.shields.io/badge/data-Microsoft%20Graph-0078D4"></a>
   <br>
   <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
-  <a href="https://www.anthropic.com/claude"><img alt="AI model: Claude Opus 5.5" src="https://img.shields.io/badge/AI%20model-Claude%20Opus%205.5-D97757?logo=anthropic&logoColor=white"></a>
   <a href=".github/workflows/sonar.yml"><img alt="Code analysis: SonarQube Cloud" src="https://img.shields.io/badge/code%20analysis-SonarQube%20Cloud-126ED3?logo=sonarqubecloud&logoColor=white"></a>
   <a href=".github/workflows/sonar.yml"><img alt="CI: GitHub Actions" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <a href="tests/TenantLens.Tests"><img alt="Tests: xUnit" src="https://img.shields.io/badge/tests-xUnit-5E2B97"></a>
