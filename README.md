@@ -39,7 +39,7 @@ See [Features](docs/features.md) for how each tab searches and what its results 
   winget install -e --id Microsoft.DotNet.Runtime.10
   ```
 
-- Windows App Runtime 2.7.2 or later (x64):
+- Windows App Runtime 2.7 (x64):
 
   Download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe)
 
@@ -48,8 +48,6 @@ See [Features](docs/features.md) for how each tab searches and what its results 
   ```
   winget install -e --id Microsoft.WindowsAppRuntime.2
   ```
-
-  winget can lag behind Microsoft's download. If `winget show --id Microsoft.WindowsAppRuntime.2` lists a version older than 2.7.2, use the download link: Tenant Lens does not start with an older runtime.
 
 ## Configuration
 
