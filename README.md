@@ -21,7 +21,7 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 | Tab | What it does |
 | --- | --- |
 | **Email search** | Finds the users and groups that use an email address as a primary address or alias. |
-| **Intune assignments** | Lists the Intune items assigned to a group, given the group's name or object ID. |
+| **Intune assignments** | Lists the Intune items assigned directly to a group, given the group's name or object ID. |
 | **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
 
 See [Features](docs/features.md) for how each tab searches and what its results mean.
@@ -53,9 +53,9 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 
 ## Configuration
 
-In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions, and no client secret. No user signs in: the app connects as itself, so whoever has the certificate file and its password can access the same data as progrem.
+In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions.
 
-Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit the risk.
+See the [Secure Entra ID setup](docs/entra-setup.md) for configuration steps and details on the permissions needed for each function.
 
 ## Run
 
@@ -74,7 +74,7 @@ If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens
 
 ## Development
 
-[Features](docs/features.md) describes what each tab does, [Project structure](docs/project-structure.md) the folders and files, and [Project principles](docs/project-principles.md) the rules every change follows.
+[Features](docs/features.md) describes in detail what each tab does, [Project structure](docs/project-structure.md) the folders and files, and [Project principles](docs/project-principles.md) the rules every change follows.
 
 ## License
 
