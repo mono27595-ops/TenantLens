@@ -10,7 +10,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Graph **beta** used for intune functionality (`https://graph.microsoft.com/beta/`)
 
 ## Structure
-- Root: `App.xaml(.cs)` (startup, crash log), `SingleFileSupport.cs`, `app.manifest`, build files
+- Root: `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, build files
 - `Views/`: `MainWindow` (all tabs) and `SettingsDialog`; namespace `TenantLens.Views`
 - `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`; one class per file
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`)

@@ -4,8 +4,8 @@ Tenant Lens is one WinUI 3 desktop project (`TenantLens.csproj`) with an xUnit t
 
 ```
 TenantLens/
-├── App.xaml, App.xaml.cs        Startup: opens the main window, writes error.log on a crash
-├── SingleFileSupport.cs         Lets the Windows App Runtime start from the single-file .exe
+├── App.xaml, App.xaml.cs        Startup: points the Windows App Runtime to the single-file .exe's
+│                                unpacked files, opens the main window, writes error.log on a crash
 ├── app.manifest                 Windows versions supported and per-monitor DPI awareness
 ├── TenantLens.csproj            Project settings and exact package versions
 ├── packages.lock.json           Every package version and hash, for all app builds

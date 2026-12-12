@@ -1,5 +1,7 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using TenantLens.Views;
 
@@ -8,6 +10,19 @@ namespace TenantLens;
 public sealed partial class App : Application
 {
     private Window? _window;
+
+    /// <summary>
+    /// A single-file app is unpacked to a temporary folder at startup. Windows App SDK looks for the interface
+    /// resources next to the .exe unless these variables point it to that folder. A module initializer runs when
+    /// the .exe loads, before WinUI starts; the App constructor would be too late.
+    /// </summary>
+    [ModuleInitializer]
+    internal static void SetWindowsAppRuntimeBaseDirectory()
+    {
+        Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
+        Environment.SetEnvironmentVariable(
+            "MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY_PID", Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+    }
 
     public App()
     {

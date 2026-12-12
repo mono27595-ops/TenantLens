@@ -42,7 +42,7 @@ jobs:
         run: |
           dotnet-sonarscanner begin /k:"mono27595-ops_TenantLens" /o:"mono27595-ops" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io" `
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" `
-            /d:sonar.coverage.exclusions="Views/**,Controls/**,App.xaml.cs,SingleFileSupport.cs"
+            /d:sonar.coverage.exclusions="Views/**,Controls/**,App.xaml.cs"
           # Locked mode: only the exact package versions in packages.lock.json are used.
           dotnet build TenantLens.csproj -c Release -p:Platform=x64 -p:RestoreLockedMode=true
           dotnet-sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"
