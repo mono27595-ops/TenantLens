@@ -22,7 +22,7 @@ Menu names in the admin centers can change slightly over time.
 You need an account that can create app registrations and grant admin consent for Microsoft Graph and SharePoint. Use it only for this setup, not for running the app.
 
 - **Cloud Application Administrator** (or Application Administrator) can create the app registration and upload the certificate.
-- Admin consent for **Microsoft Graph application permissions** needs **Privileged Role Administrator** or Global Administrator. If you use Privileged Identity Management, activate the role only for this step.
+- Admin consent for **Microsoft Graph application permissions** needs **Privileged Role Administrator** or Global Administrator. If you use Privileged Identity Management, activate the role only for this step. Alternatively request permission aproval from the designated person
 
 ## 1. Register the app
 
