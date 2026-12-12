@@ -17,7 +17,7 @@ TenantLens/
 ├── Services/                    Sign-in, Graph and SharePoint queries, settings, Excel export
 ├── Assets/                      App icon and logo
 ├── docs/                        Documentation and README images
-├── tests/TenantLens.Tests/      Unit tests for Services/ and Models/
+├── tests/                       Unit tests for Services/ and Models/
 └── .github/workflows/sonar.yml  Tests and SonarQube Cloud analysis on every push and pull request
 ```
 

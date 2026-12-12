@@ -13,7 +13,7 @@
   <br>
   <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
   <a href=".github/workflows/sonar.yml"><img alt="Code analysis: SonarQube Cloud" src="https://img.shields.io/badge/code%20analysis-SonarQube%20Cloud-126ED3?logo=sonarqubecloud&logoColor=white"></a>
-  <a href="tests/TenantLens.Tests"><img alt="Tests: xUnit" src="https://img.shields.io/badge/tests-xUnit-5E2B97"></a>
+  <a href="tests"><img alt="Tests: xUnit" src="https://img.shields.io/badge/tests-xUnit-5E2B97"></a>
 </p>
 
 A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft gui. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.

@@ -15,8 +15,8 @@
     referencing the WinUI app project. Coverage is reported against these same source files.
   -->
   <ItemGroup>
-    <Compile Include="..\..\Services\*.cs" Link="App\Services\%(Filename)%(Extension)" />
-    <Compile Include="..\..\Models\*.cs" Link="App\Models\%(Filename)%(Extension)" />
+    <Compile Include="..\Services\*.cs" Link="App\Services\%(Filename)%(Extension)" />
+    <Compile Include="..\Models\*.cs" Link="App\Models\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -28,7 +28,7 @@ jobs:
       - name: Test with coverage
         shell: pwsh
         run: >-
-          dotnet test tests/TenantLens.Tests/TenantLens.Tests.csproj -c Release -p:RestoreLockedMode=true
+          dotnet test tests/TenantLens.Tests.csproj -c Release -p:RestoreLockedMode=true
           --collect "XPlat Code Coverage" --results-directory TestResults
           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
           DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.IncludeTestAssembly=true

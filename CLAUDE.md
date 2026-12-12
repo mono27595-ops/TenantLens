@@ -16,7 +16,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`)
 - `Services/`: auth, Graph searches, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: features, project principles, project structure, Entra setup guide and README images
-- `tests/TenantLens.Tests/`: xUnit tests; `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
+- `tests/`: xUnit tests (`TenantLens.Tests.csproj`); `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
 - `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
 
 ## Commands
@@ -25,8 +25,8 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Run: `dotnet run`
 - Release single-file exe: `./build.ps1` (writes `dist\TenantLens\TenantLens.exe`)
 - Update a package: change its exact `[x.y.z]` version in `TenantLens.csproj`, then `dotnet restore --force-evaluate`
-- Test all: `dotnet test tests/TenantLens.Tests`
-- Test one class or test: `dotnet test tests/TenantLens.Tests --filter "FullyQualifiedName~InputTextTests"`
+- Test all: `dotnet test tests`
+- Test one class or test: `dotnet test tests --filter "FullyQualifiedName~InputTextTests"`
 - No linter or formatter config exists
 - CI: `.github/workflows/sonar.yml` runs the tests with coverage, then SonarQube Cloud analysis, on every push to `master` and on pull requests
 
