@@ -5,7 +5,15 @@ How to prepare a Microsoft Entra ID tenant for Tenant Lens, with the risk kept a
 No user signs in to Tenant Lens. It signs in as the app itself, with a certificate and **application** permissions, and reads the tenant through Microsoft Graph and SharePoint. It needs no client secret and no redirect URI. Never create a client secret.
 
 > [!WARNING]
-> Whoever has the certificate's `.pfx` file **and** its password can read every user, group and Intune policy, including the contents of scripts, and every file on every SharePoint site and OneDrive in the tenant, without signing in as a user. MFA, Conditional Access for users and app assignment do not apply to it. Tenant Lens only reads permissions and settings, not file contents, but the certificate allows both. Protect the file and its password like an admin password.
+> Whoever has the certificate's `.pfx` file **and** its password can read everything the app registration's permissions allow, across the whole tenant, without signing in as a user. MFA, Conditional Access for users and app assignment do not apply to it. Protect the file and its password like an admin password.
+>
+> What that is depends on the tabs you set up in [step 4](#4-add-the-permissions):
+>
+> - **Email search:** every user's profile, and every group with its members and conversations.
+> - **Intune assignments:** every group, and every Intune app, policy, profile and script, including the contents of scripts.
+> - **SharePoint access:** every user, group and other directory object, and every file on every SharePoint site and OneDrive. Tenant Lens reads only permissions, not file contents, but these permissions allow both.
+>
+> Adding only the permissions for the tabs you use limits what a stolen certificate can read.
 
 Menu names in the admin centers can change slightly over time.
 

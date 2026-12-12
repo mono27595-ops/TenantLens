@@ -35,15 +35,19 @@ See [Features](docs/features.md) for how each tab searches and what its results 
   winget install -e --id Microsoft.DotNet.Runtime.8
   ```
 
+  Or download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/8.0/dotnet-runtime-win-x64.exe)
+
 - Windows App Runtime 1.8 (x64):
 
   ```
   winget install -e --id Microsoft.WindowsAppRuntime.1.8
   ```
 
+  Or download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/1.8/latest/windowsappruntimeinstall-x64.exe)
+
 ## Configuration
 
-Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions, and no client secret. No user signs in: the app connects as itself, so whoever has the certificate file and its password can read the whole tenant. Protect them like an admin password.
+In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions, and no client secret. No user signs in: the app connects as itself, so whoever has the certificate file and its password can access the same data as progrem.
 
 Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissions each tab uses and how to limit the risk.
 
