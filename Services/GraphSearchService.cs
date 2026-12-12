@@ -66,6 +66,8 @@ public sealed class GraphSearchService
         Dictionary<string, SearchResultItem> sink,
         CancellationToken ct)
     {
+        // After cancelling, send nothing more. HttpClient leaves this check to its handler.
+        ct.ThrowIfCancellationRequested();
         using var request = new HttpRequestMessage(HttpMethod.Get, Base + "/" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (useConsistency)

@@ -15,6 +15,8 @@ public sealed class AppOnlyAuthService
 {
     public const string GraphResource = "https://graph.microsoft.com";
 
+    private const string NoPrivateKey = "The file has no private key. Choose the .pfx file, not the .cer file.";
+
     private IConfidentialClientApplication? _app;
     private X509Certificate2? _certificate;
 
@@ -71,11 +73,17 @@ public sealed class AppOnlyAuthService
     /// </summary>
     public static X509Certificate2 LoadCertificate(string path, string password)
     {
-        var certificate = new X509Certificate2(path, password, X509KeyStorageFlags.EphemeralKeySet);
+        // The loader reads only .pfx (PKCS#12) data. A .cer file, chosen by mistake, gets a message that says so.
+        if (X509Certificate2.GetCertContentType(path) != X509ContentType.Pkcs12)
+        {
+            throw new CryptographicException(NoPrivateKey);
+        }
+
+        var certificate = X509CertificateLoader.LoadPkcs12FromFile(path, password, X509KeyStorageFlags.EphemeralKeySet);
         if (!certificate.HasPrivateKey)
         {
             certificate.Dispose();
-            throw new CryptographicException("The file has no private key. Choose the .pfx file, not the .cer file.");
+            throw new CryptographicException(NoPrivateKey);
         }
         if (certificate.NotAfter < DateTime.Now)
         {

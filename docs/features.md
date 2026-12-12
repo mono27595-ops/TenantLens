@@ -18,6 +18,9 @@ These work the same way on every tab:
 - **Sort:** click a column name to sort by it, A to Z. Click it again to sort Z to A. Results that arrive while a search is still running go straight to their sorted place.
 - **Resize:** drag the line between two column names to change a column's width.
 - **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has one extra column the table does not show: **Object ID** on Email search, **Group name** on Intune assignments and **URL** on SharePoint access. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
+
+> [!WARNING]
+> Exported files can contain sensitive tenant data: names and email addresses, group memberships, Intune configuration, and the locations of files and who can open them. Tenant Lens keeps data on your PC, but an exported file is no longer under its control. Save exports only where other people cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
 - **Status line:** under the results, it shows how many results were found, or why the search failed.
 - **Warnings:** on Intune assignments and SharePoint access, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email search has no partial results: if a query fails, the status line shows the error.
 

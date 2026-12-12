@@ -524,6 +524,6 @@ public class SharePointAccessServiceTests
         using var body = JsonDocument.Parse(batch.Body!);
         Assert.Equal(
             new[] { ("0", "/drives/d1/items/a%20b/permissions"), ("1", "/drives/d1/items/c%2Fd/permissions") },
-            body.RootElement.GetProperty("requests").EnumerateArray().Select(r => (r.GetProperty("id").GetString(), r.GetProperty("url").GetString())));
+            body.RootElement.GetProperty("requests").EnumerateArray().Select(r => (r.GetProperty("id").GetString()!, r.GetProperty("url").GetString()!)));
     }
 }

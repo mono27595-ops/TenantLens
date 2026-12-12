@@ -665,6 +665,8 @@ public sealed class SharePointAccessService
         var sharePoint = !url.StartsWith(GraphResource, StringComparison.OrdinalIgnoreCase);
         for (var attempt = 0; ; attempt++)
         {
+            // After Stop, send nothing more. HttpClient leaves this check to its handler.
+            ct.ThrowIfCancellationRequested();
             using var request = new HttpRequestMessage(method, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await token());
             if (sharePoint)

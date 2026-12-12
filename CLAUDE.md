@@ -3,8 +3,8 @@
 Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (email search, Intune assignments, SharePoint access) through Microsoft Graph.
 
 ## Tech stack
-- C# (`LangVersion` latest, nullable enabled) on .NET 8, SDK pinned to `8.0.428` in `global.json`
-- WinUI 3 / Windows App SDK 1.8, unpackaged (`WindowsPackageType=None`), `win-x64` only
+- C# (`LangVersion` latest, nullable enabled) on .NET 10, SDK pinned to `10.0.405` in `global.json`
+- WinUI 3 / Windows App SDK 2.7, unpackaged (`WindowsPackageType=None`), `win-x64` only
 - MSAL (`Microsoft.Identity.Client`) for app-only certificate auth; no client secret, no user sign-in
 - Graph is called with raw `HttpClient` plus `System.Text.Json`; there is no Graph SDK
 - Graph **beta** used for intune functionality (`https://graph.microsoft.com/beta/`)
@@ -41,6 +41,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 - Package versions are pinned exactly and locked with `RestorePackagesWithLockFile`
 - One `packages.lock.json` serves every app build: `EnableTrimAnalyzer` makes normal builds restore the trimming package too, so they match `build.ps1` (which restores in locked mode)
 - After changing packages, run `dotnet restore --force-evaluate` for the app and for the test project
+- `build.ps1` packs only the libraries its trimmed build keeps (`UseTrimmedLibraries` in the csproj): `WinRT.Runtime` stays untrimmed, `Microsoft.InteractiveExperiences.Projection` is forced trimmable; after a package update, check the exe size and run the app
 
 ## Code style (from existing code)
 - File-scoped namespaces (`namespace TenantLens.Services;`), explicit `using` lines
@@ -64,7 +65,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (e
 ## Security constraints
 - Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme)
 - `error.log` must contain only the error and stack location, never search results or credentials
-- Excel export writes every cell as text so nothing runs as a formula
+- Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care
 
 ## Commits
 - Imperative, sentence-case subject with no prefix or trailing period, e.g. `Add SharePoint access search, settings, export and a single-file build`

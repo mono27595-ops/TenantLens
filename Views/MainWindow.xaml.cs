@@ -649,7 +649,7 @@ public sealed partial class MainWindow : Window
         {
             var (headers, rows) = results.ToTable(extra);
             await Task.Run(() => XlsxWriter.Write(file.Path, name, headers, rows), CancellationToken.None);
-            status.Text = $"Exported {rows.Count:N0} row(s) to {file.Path}.";
+            status.Text = $"Exported {rows.Count:N0} row(s) to {file.Path}. The file holds tenant data: store and share it with care.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -973,7 +973,14 @@ public sealed partial class MainWindow : Window
         if ((e.OriginalSource as FrameworkElement)?.DataContext is SharePointAccessItem item
             && Uri.TryCreate(item.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
         {
-            await Launcher.LaunchUriAsync(uri);
+            try
+            {
+                await Launcher.LaunchUriAsync(uri);
+            }
+            catch (Exception ex)
+            {
+                SharePointStatusText.Text = "The link could not be opened: " + ex.Message;
+            }
         }
     }
 }

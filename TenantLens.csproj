@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>TenantLens</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -35,10 +35,15 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Exact versions. To update one, change it here and run "dotnet restore" with the option force-evaluate. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[1.8.260803003]" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="[1.8.260921001]" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.7.2]" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="[2.7.2]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.9457]" />
     <PackageReference Include="Microsoft.Identity.Client" Version="[4.93.0]" />
+  </ItemGroup>
+  <!-- Window and title bar APIs. Windows App SDK 2.x no longer marks it trimmable, so partial trimming would keep
+       all 1.6 MB of it; the app uses only a few of its types. -->
+  <ItemGroup>
+    <TrimmableAssembly Include="Microsoft.InteractiveExperiences.Projection" />
   </ItemGroup>
   <!-- Used by build.ps1. The trimmed build in $(TrimmedLibraries) shows what the app uses: libraries it removed
        completely are left out, and every other library is replaced by its trimmed copy. The app's own code is kept as built.

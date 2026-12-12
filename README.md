@@ -7,7 +7,7 @@
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0078D4"></a>
-  <a href="https://learn.microsoft.com/dotnet/core/whats-new/dotnet-8/overview"><img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white"></a>
+  <a href="https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/overview"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white"></a>
   <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img alt="WinUI 3" src="https://img.shields.io/badge/UI-WinUI%203-0078D4"></a>
   <a href="https://learn.microsoft.com/graph/overview"><img alt="Microsoft Graph" src="https://img.shields.io/badge/data-Microsoft%20Graph-0078D4"></a>
   <br>
@@ -29,21 +29,21 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 ## Prerequisites
 
 - Windows 10 1809 or later (x64)
-- .NET 8 Runtime (x64):
+- .NET 10 Runtime (x64):
 
   ```
-  winget install -e --id Microsoft.DotNet.Runtime.8
+  winget install -e --id Microsoft.DotNet.Runtime.10
   ```
 
-  Or download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/8.0/dotnet-runtime-win-x64.exe)
+  Or download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe)
 
-- Windows App Runtime 1.8 (x64):
+- Windows App Runtime 2.7.2 or later (x64). Download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe)
+
+  Or use winget, once `winget show --id Microsoft.WindowsAppRuntime.2` lists version 2.7.2 or later (it may lag behind Microsoft's download):
 
   ```
-  winget install -e --id Microsoft.WindowsAppRuntime.1.8
+  winget install -e --id Microsoft.WindowsAppRuntime.2
   ```
-
-  Or download the installer: [windowsappruntimeinstall-x64.exe](https://aka.ms/windowsappsdk/1.8/latest/windowsappruntimeinstall-x64.exe)
 
 ## Configuration
 
@@ -61,6 +61,8 @@ Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissio
 To disconnect, select **Connected** and then **Disconnect**. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. The certificate's key is kept in memory only while connected.
 
 Select **About** (the ⓘ icon at the top right) to see the version, the author and a link to this repository.
+
+**Export to Excel** saves the results to an `.xlsx` file. Exported files can contain sensitive tenant data, such as email addresses, group memberships and who can open which files. Store them where others cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
 
 If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens\error.log`. It contains only the error and where in the code it happened, not search results or sign-in data.
 
