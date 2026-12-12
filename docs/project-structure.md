@@ -61,6 +61,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
+| `features.md` | What each tab does, what it reads, what its results mean and its limits. |
 | `entra-setup.md` | Tenant setup: app registration, certificate, permissions and why each is needed. |
 | `project-principles.md` | The rules every change follows: read-only, least privilege, no secrets, data stays local. |
 | `project-structure.md` | This file. |

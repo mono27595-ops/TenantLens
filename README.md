@@ -24,6 +24,8 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 | **Intune assignments** | Lists the Intune items assigned to a group, given the group's name or object ID. |
 | **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
 
+See [Features](docs/features.md) for how each tab searches and what its results mean.
+
 ## Prerequisites
 
 - Windows 10 1809 or later (x64)
@@ -50,62 +52,17 @@ Follow [Secure Entra ID setup](docs/entra-setup.md) for the steps, the permissio
 1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide.
 2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
 3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate.
-4. Run a search.
+4. Run a search. [Features](docs/features.md) describes each tab, its results and its limits.
 
 To disconnect, select **Connected** and then **Disconnect**. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. The certificate's key is kept in memory only while connected.
-
-Intune assignments and SharePoint access also accept the object ID (GUID) of the group or person instead of its name or address. Email search takes only an email address. Spaces and invisible characters copied along with a value are removed.
-
-Click a column name to sort the results by it, and click it again to reverse the order. Drag the line between two column names to change a column's width. **Export to Excel** saves the results, in the order shown, as an `.xlsx` file. Every cell is saved as text, so nothing in the results can run as a formula.
-
-The status of the last search is shown under the results.
 
 Select **About** (the ⓘ icon at the top right) to see the version, the author and a link to this repository.
 
 If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens\error.log`. It contains only the error and where in the code it happened, not search results or sign-in data.
 
-## Intune assignments
-
-Enter the full group name (case does not matter) or the group's object ID. If several groups share the name, all are searched and the results include all of them. To search only one, enter its object ID.
-
-Names copied from documents often differ invisibly from the name in Entra ID, for example by a space at the start or end, or an en dash (–) instead of a hyphen (-). If there is no exact match, the app also finds a group whose name differs only in spaces, dash characters or letter case, and says so. Otherwise it suggests groups with similar names.
-
-The results cover apps, app configuration and protection, configuration profiles, settings catalog, compliance, endpoint security, scripts, remediations, Windows updates, Autopilot, enrollment and more. The full list is `Areas` in `Services/IntuneAssignmentService.cs`. Each result shows whether the group is included or excluded, whether an assignment filter applies and, for apps, the install intent.
-
-Limitations:
-
-- Only direct assignments are listed, not those inherited from a parent group or made to "All users" or "All devices".
-- The tab uses the Microsoft Graph **beta** API, which can change, because several Intune item types are not available in v1.0.
-- If an area cannot be read, a warning names it and the remaining results are still shown.
-
-## SharePoint access
-
-Enter the person's UPN, email address or object ID. Microsoft 365 cannot list everything a person can access, so the tab checks the permissions of every library, folder and file on every site. In a large tenant this can take a long time. Results appear while the search runs, and **Stop** ends it early and keeps them. Double-click a result to open it in the browser.
-
-The **Through** column shows how the person gets access:
-
-| Through | Meaning |
-| --- | --- |
-| Direct | The person was given access by name. |
-| Entra group, Owner of Entra group | Through membership of the named group, or as owner of a Microsoft 365 group. For nested membership, "member through" lists the groups in between, starting with the one the person is a direct member of. |
-| SharePoint group | Through a site's Owners, Members, Visitors or other SharePoint group, and how the person is in it. |
-| Everyone except external users, Everyone | Given to all members of the organization. External users only get "Everyone". |
-| Sharing link for specific people | A sharing link that names the person. |
-| Sharing link for the whole organization / for anyone | Anyone who has the link can open the item. The person may not have it. |
-| Inherited from, Also inherited from | The item gets this access from the named library or folder above it. "Also" means it has access of its own as well. |
-
-Things to know:
-
-- **Include inherited items** (on by default) also lists every folder and file the person can open because it inherits access from a library or folder above it. The **Through** column then starts with "Inherited from" and the place the access comes from. Turn it off in a large tenant to list only the libraries and the items with their own permissions. A library or folder in those results includes everything inside it, unless an item has its own permissions.
-- Sites where the person is a site admin are listed as **Site**. Site admins can open everything on the site.
-- OneDrive is skipped unless **Include OneDrive** is checked, because it usually holds most of the files.
-- Only document libraries are checked, not SharePoint lists.
-- Access through admin roles, such as SharePoint Administrator, is not listed.
-- If a site, library or SharePoint group cannot be read, a warning names it and the remaining results are still shown.
-
 ## Development
 
-[Project structure](docs/project-structure.md) describes the folders and files, and [Project principles](docs/project-principles.md) lists the rules every change follows.
+[Features](docs/features.md) describes what each tab does, [Project structure](docs/project-structure.md) the folders and files, and [Project principles](docs/project-principles.md) the rules every change follows.
 
 ## License
 
