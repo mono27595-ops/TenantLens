@@ -26,39 +26,38 @@ You need an account that can create app registrations and grant admin consent fo
 
 ## 1. Register the app
 
-1. In the [Entra admin center](https://entra.microsoft.com), go to **App registrations > New registration** and enter a name, for example `Tenant Lens`.
-2. Under **Supported account types**, choose the single-tenant option (this organization only).
-3. Leave **Redirect URI** empty and select **Register**.
-4. Copy the **Application (client) ID** and **Directory (tenant) ID** from the overview page. You enter them in Tenant Lens.
-5. Open **Authentication**. Make sure no redirect URI is listed, and that **Allow public client flows** is set to **No**.
+1. In the [Entra admin center](https://entra.microsoft.com), go to **Entra ID > App registrations > New registration** and enter a name, for example `Tenant Lens`.
+2. Under **Supported account types**, choose **Accounts in this organizational directory only** (single tenant).
+3. Leave **Redirect URI** and **Service management reference** empty, then select **Register**.
+4. On the app's **Overview** page, copy the **Application (client) ID** and the **Directory (tenant) ID**. You enter them in Tenant Lens.
+
+No other settings are needed. Without a redirect URI, nobody can sign in to the app as a user, and **Allow public client flows** under **Authentication** stays at its default, **No**.
 
 ## 2. Create the certificate
 
-Tenant Lens reads the certificate from a password-protected `.pfx` file. Create it in PowerShell:
+Run this in PowerShell (no admin rights needed) and enter a long, unique password when asked:
 
 ```powershell
-$cert = New-SelfSignedCertificate -Subject "CN=Tenant Lens" `
-    -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy Exportable `
-    -KeySpec Signature -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
-    -NotAfter (Get-Date).AddMonths(6)
+$folder = "$env:USERPROFILE\TenantLens"
+New-Item -ItemType Directory -Force $folder | Out-Null
+$cert = New-SelfSignedCertificate -Subject "CN=Tenant Lens" -CertStoreLocation Cert:\CurrentUser\My `
+    -KeySpec Signature -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddMonths(6)
 $password = Read-Host -AsSecureString "Password for the .pfx file"
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
-Export-PfxCertificate -Cert $cert -FilePath "$env:USERPROFILE\.ssh\TenantLens.pfx" -Password $password
-Export-Certificate -Cert $cert -FilePath "$env:USERPROFILE\Desktop\TenantLens.cer"
-Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
+Export-PfxCertificate -Cert $cert -FilePath "$folder\TenantLens.pfx" -Password $password | Out-Null
+Export-Certificate -Cert $cert -FilePath "$folder\TenantLens.cer" | Out-Null
+Remove-Item $cert.PSPath -DeleteKey
 ```
 
-This creates two files:
+It creates a certificate valid for 6 months and saves it in `%USERPROFILE%\TenantLens`, a folder only your account can read:
 
-- `TenantLens.pfx` holds the private key. Keep it only on the admin's PC, in a folder other users cannot read, and use a long, unique password. Do not email it or put it in a shared or synced folder, or in a Git repository.
-- `TenantLens.cer` holds only the public key, which you upload in the next step.
+- `TenantLens.pfx` holds the private key, protected by the password. This is the file you choose in Tenant Lens. Keep it on this PC only: never email it or put it in a shared or synced folder or a Git repository.
+- `TenantLens.cer` holds only the public key, which you upload in the next step. It is not secret.
 
-The last command removes the certificate from the Windows certificate store, so the `.pfx` file is the only copy. A short lifetime limits the damage if the file and password are stolen. Create a new certificate before it expires.
+Windows can only create a certificate inside its certificate store, so the script creates it there, exports it, and the last line removes it again together with its private key (`-DeleteKey`). The `.pfx` file is then the only copy of the key. The short lifetime limits the damage if the file and password are ever stolen. Create a new certificate before it expires.
 
 ## 3. Upload the certificate
 
-1. In the app registration, go to **Certificates & secrets > Certificates > Upload certificate** and upload `TenantLens.cer`. Do not create a client secret.
-2. Delete the `.cer` file from the desktop.
+In the app registration, go to **Certificates & secrets > Certificates > Upload certificate** and upload `%USERPROFILE%\TenantLens\TenantLens.cer`. Do not create a client secret.
 
 ## 4. Add the permissions
 
@@ -121,7 +120,8 @@ Earlier versions signed users in with delegated permissions and used the certifi
 2. Remove the delegated permissions and every redirect URI (`ms-appx-web://...` and `http://localhost`).
 3. If you have no certificate yet, follow steps 2 and 3. An existing Tenant Lens certificate keeps working.
 4. The user group assigned to the app, the Intune role assignment and the Conditional Access policy made for Tenant Lens users are no longer used by Tenant Lens. Remove them if nothing else needs them.
-5. Earlier versions of this guide also listed `Directory.Read.All` for email search. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
+5. Earlier versions of this guide removed the certificate from the Windows certificate store but left a copy of its private key on the PC. Create a new certificate with steps 2 and 3, then delete the old one from the app registration under **Certificates & secrets**.
+6. Earlier versions of this guide also listed `Directory.Read.All` for email search. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
 
 Tenant Lens removes the certificate password saved by earlier versions from its settings file the first time it starts.
 
