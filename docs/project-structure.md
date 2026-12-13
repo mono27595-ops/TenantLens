@@ -79,7 +79,7 @@ TenantLens/
 | `entra-setup.md` | Tenant setup: app registration, certificate, permissions and why each is needed. |
 | `project-principles.md` | The rules every change follows: read-only, least privilege, no secrets, data stays local. |
 | `project-structure.md` | This file. |
-| `images/` | README banners for light and dark themes. |
+| `images/` | README banners for light and dark themes, and `screenshots/` of the tabs with sample data. |
 
 ## Tests
 

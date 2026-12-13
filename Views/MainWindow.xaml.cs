@@ -1237,8 +1237,17 @@ public sealed partial class MainWindow : Window
             var service = NewHealthService();
             var total = service.CheckCount(areas);
             HealthStatusText.Text = $"Checked 0 of {total}...";
-            var progress = new Progress<int>(done => HealthStatusText.Text = $"Checked {done} of {total}...");
+            // Updates are posted to the window and can arrive after the run has ended; they must not replace the summary.
+            var finished = false;
+            var progress = new Progress<int>(done =>
+            {
+                if (!finished)
+                {
+                    HealthStatusText.Text = $"Checked {done} of {total}...";
+                }
+            });
             var results = await service.RunAsync(DateTimeOffset.UtcNow, progress, CancellationToken.None, areas);
+            finished = true;
             _healthItems = results;
             ShowResults(_healthResults, _healthItems, HealthOnlyIssuesBox);
 
@@ -1311,8 +1320,17 @@ public sealed partial class MainWindow : Window
         UserCheckStatusText.Text = "Finding the person...";
         try
         {
-            var progress = new Progress<(int Done, int Total)>(p => UserCheckStatusText.Text = $"Checked {p.Done} of {p.Total}...");
+            // Updates can arrive after the check has ended; they must not replace the summary.
+            var finished = false;
+            var progress = new Progress<(int Done, int Total)>(p =>
+            {
+                if (!finished)
+                {
+                    UserCheckStatusText.Text = $"Checked {p.Done} of {p.Total}...";
+                }
+            });
             var result = await new UserCheckService(_appAuth.GetTokenAsync) { UsedProducts = _config.Products }.CheckAsync(person, DateTimeOffset.UtcNow, progress, CancellationToken.None);
+            finished = true;
             if (result.UserName is null)
             {
                 UserCheckStatusText.Text = $"No user found with '{person}' as UPN, email address or object ID.";

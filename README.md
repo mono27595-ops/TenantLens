@@ -18,6 +18,10 @@
 
 A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft gui. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
 
+![The Health check tab listing the issues found in a tenant](docs/images/screenshots/health-check-issues.png)
+
+<sub>The Health check tab with sample data from the fictional Contoso tenant.</sub>
+
 | Tab | What it does |
 | --- | --- |
 | **Email hunt** | Finds the users and groups that use an email address as a primary address or alias. |
