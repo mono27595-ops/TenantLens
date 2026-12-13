@@ -12,4 +12,7 @@ public sealed class HealthCheckItem
 
     /// <summary>The permission or role the check needs, shown when it could not run.</summary>
     public string Needs { get; set; } = string.Empty;
+
+    /// <summary>True for a recommendation listed under its check, so the totals can count checks and recommendations apart.</summary>
+    public bool IsRecommendation { get; set; }
 }

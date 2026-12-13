@@ -1,6 +1,6 @@
 # TenantLens
 
-Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, Health check, User checker) through Microsoft Graph, the SharePoint REST API, the Defender for Endpoint API and public DNS.
+Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check, User checker) through Microsoft Graph, the SharePoint REST API, the Defender for Endpoint API and public DNS.
 
 ## Tech stack
 - C# (`LangVersion` latest, nullable enabled) on .NET 10, SDK pinned to `10.0.405` in `global.json`
@@ -14,8 +14,8 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Root: `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, build files
 - `Views/`: `MainWindow` (all tabs) and `SettingsDialog`; namespace `TenantLens.Views`
 - `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`, `ProductPicker`, `ResultIconConverter`; one class per file
-- `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`, `CleanupItem`, `HealthCheckItem`)
-- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `HealthCheckService` (one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
+- `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`, `CleanupItem`, `RequestItem`, `HealthCheckItem`)
+- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `RequestsService` (User requests), `HealthCheckService` (one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: features, project principles, project structure, Entra setup guide and README images
 - `tests/`: xUnit tests (`TenantLens.Tests.csproj`); `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
 - `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)

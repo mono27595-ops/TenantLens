@@ -97,8 +97,10 @@ public class HealthCheckServiceTests
             ["api/vulnerabilities"] = V("""{"id":"CVE-1","exposedMachines":3,"publicExploit":false}"""),
             ["identities/sensors"] = V("""{"displayName":"DC1","healthStatus":"healthy"}"""),
             ["secureScores"] = V(
-                """{"createdDateTime":"2026-12-12T00:00:00Z","currentScore":80,"maxScore":100}""",
+                """{"createdDateTime":"2026-12-12T00:00:00Z","currentScore":80,"maxScore":100,"controlScores":[{"controlName":"MFARegistrationV2","score":9}]}""",
                 """{"createdDateTime":"2026-11-12T00:00:00Z","currentScore":70,"maxScore":100}"""),
+
+            ["secureScoreControlProfiles"] = V("""{"id":"MFARegistrationV2","title":"Ensure all users can complete MFA","maxScore":9}"""),
 
             // SharePoint, licensing and service
             ["admin/sharepoint/settings"] = """{"sharingCapability":"externalUserSharingOnly"}""",
@@ -229,7 +231,21 @@ public class HealthCheckServiceTests
         a["api/machines"] = V("""{"aadDeviceId":"d2","computerDnsName":"pc2","healthStatus":"ImpairedCommunication"}""", """{"aadDeviceId":"d9","healthStatus":"Inactive"}""");
         a["api/vulnerabilities"] = V("""{"id":"CVE-2","exposedMachines":5,"publicExploit":true}""");
         a["identities/sensors"] = V("""{"displayName":"DC1","healthStatus":"notHealthyHigh"}""");
-        a["secureScores"] = V("""{"createdDateTime":"2026-12-12T00:00:00Z","currentScore":30,"maxScore":100}""", """{"createdDateTime":"2026-11-12T00:00:00Z","currentScore":40,"maxScore":100}""");
+        a["secureScores"] = V(
+            """{"createdDateTime":"2026-12-12T00:00:00Z","currentScore":30,"maxScore":100,"controlScores":[{"controlName":"MFARegistrationV2","score":0},{"controlName":"AdminMFAV2","score":5},{"controlName":"BlockLegacyAuthentication","score":0},{"controlName":"OldControl","score":0}]}""",
+            """{"createdDateTime":"2026-11-12T00:00:00Z","currentScore":40,"maxScore":100}""");
+        a["secureScoreControlProfiles"] = V(
+            """{"id":"AdminMFAV2","title":"Require MFA for administrative roles","maxScore":10,"rank":1,"service":"Microsoft Entra ID","userImpact":"Low","implementationCost":"Low","actionUrl":"https://security.microsoft.com/securescore?id=AdminMFAV2"}""",
+            """{"id":"MFARegistrationV2","title":"Ensure all users can complete MFA","maxScore":9,"rank":2,"service":"Microsoft Entra ID","userImpact":"Moderate","implementationCost":"Moderate","actionUrl":"javascript:alert(1)"}""",
+            """{"id":"BlockLegacyAuthentication","title":"Block legacy authentication","maxScore":8,"controlStateUpdates":[{"state":"Default","updatedDateTime":"2026-01-01T00:00:00Z"},{"state":"ThirdParty","updatedDateTime":"2026-06-01T00:00:00Z"}]}""",
+            """{"id":"OldControl","title":"Retired","maxScore":5,"deprecated":true}""");
+        a["directory/recommendations"] = V(
+            """{"displayName":"Convert from per-user MFA to Conditional Access MFA","status":"active","priority":"medium","insights":"13 users use per-user MFA.","actionSteps":[{"stepNumber":2,"actionUrl":{"url":"https://learn.microsoft.com/mfa"}},{"stepNumber":1,"actionUrl":{"url":"https://entra.microsoft.com/ca"}}]}""",
+            """{"displayName":"Remove unused apps","status":"completedBySystem","priority":"high"}""");
+        a["api/recommendations"] = V(
+            """{"recommendationName":"Turn on firewall","exposedMachinesCount":4,"totalMachineCount":10,"weaknesses":0,"configScoreImpact":0.5,"recommendationCategory":"Network","remediationType":"ConfigurationChange"}""",
+            """{"recommendationName":"Update Microsoft Edge","exposedMachinesCount":3,"totalMachineCount":10,"weaknesses":12,"publicExploit":true,"activeAlert":true,"exposureImpact":1.5,"recommendationCategory":"Application","remediationType":"Update"}""",
+            """{"recommendationName":"Fixed everywhere","exposedMachinesCount":0,"totalMachineCount":10}""");
 
         a["admin/sharepoint/settings"] = """{"sharingCapability":"externalUserAndGuestSharing"}""";
         a["subscribedSkus"] = V("""{"skuPartNumber":"SPE_E3","capabilityStatus":"Enabled","consumedUnits":7,"prepaidUnits":{"enabled":10}}""");
@@ -254,6 +270,63 @@ public class HealthCheckServiceTests
         Assert.Contains("SPE_E3 (3)", results["Unassigned licences"].Details, StringComparison.Ordinal);
         Assert.Contains("fabrikam.com (more than one SPF record", results["SPF records"].Details, StringComparison.Ordinal);
         Assert.Contains("Admin tool (Directory.ReadWrite.All, delegated)", results["Apps with high-privilege permissions"].Details, StringComparison.Ordinal);
+
+        // Recommendations: a summary row per source, then one row each, most important first.
+        Assert.Equal("2 of 3 improvement actions open, worth 14 points. Each is listed below, most points first. 1 action marked as risk accepted or third party left out.",
+            results["Secure Score improvement actions"].Details);
+        Assert.Equal("Microsoft Entra ID: 0 of 9 points. User impact moderate, effort moderate.", results["Secure Score: Ensure all users can complete MFA"].Details);
+        Assert.Equal("Microsoft Entra ID: 5 of 10 points. User impact low, effort low. Fix: https://security.microsoft.com/securescore?id=AdminMFAV2",
+            results["Secure Score: Require MFA for administrative roles"].Details);
+        Assert.DoesNotContain("Secure Score: Block legacy authentication", results.Keys);
+        Assert.DoesNotContain("Secure Score: Retired", results.Keys);
+
+        Assert.Equal("1 active recommendation, 0 with high priority. Each is listed below.", results["Entra ID recommendations"].Details);
+        Assert.Equal("Medium priority. 13 users use per-user MFA. Fix: https://entra.microsoft.com/ca",
+            results["Entra: Convert from per-user MFA to Conditional Access MFA"].Details);
+        Assert.DoesNotContain("Entra: Remove unused apps", results.Keys);
+
+        Assert.Equal("3 of 10 devices exposed: 12 vulnerabilities, public exploit, active alert. Application, fixed by update.",
+            results["Defender for Endpoint: Update Microsoft Edge"].Details);
+        Assert.Equal("4 of 10 devices exposed. Network, fixed by configuration change.", results["Defender for Endpoint: Turn on firewall"].Details);
+        Assert.DoesNotContain("Defender for Endpoint: Fixed everywhere", results.Keys);
+
+        var rows = results.Values.Where(r => r.Area == "Recommendations").Select(r => r.Check).ToList();
+        Assert.Equal(new[]
+        {
+            "Secure Score improvement actions", "Secure Score: Ensure all users can complete MFA", "Secure Score: Require MFA for administrative roles",
+            "Entra ID recommendations", "Entra: Convert from per-user MFA to Conditional Access MFA",
+            "Defender for Endpoint security recommendations", "Defender for Endpoint: Update Microsoft Edge", "Defender for Endpoint: Turn on firewall",
+        }, rows);
+        Assert.All(results.Values.Where(r => r.Check.Contains(": ", StringComparison.Ordinal) && r.Area == "Recommendations"), r => Assert.True(r.IsRecommendation));
+        Assert.DoesNotContain(results.Values, r => r.IsRecommendation && r.Area != "Recommendations");
+    }
+
+    [Fact]
+    public async Task Defender_recommendations_list_only_those_with_the_most_impact()
+    {
+        var tenant = new Tenant();
+        tenant.Answers["api/recommendations"] = V(Enumerable.Range(1, 30)
+            .Select(i => $$"""{"recommendationName":"Update app {{i}}","exposedMachinesCount":{{i}},"totalMachineCount":50,"exposureImpact":{{i}}.5}""").ToArray());
+
+        var results = await tenant.RunAsync(areas: new[] { "Recommendations" });
+
+        Assert.StartsWith("30 active security recommendations on onboarded devices; the 25 with the most impact are listed below.",
+            results["Defender for Endpoint security recommendations"].Details, StringComparison.Ordinal);
+        Assert.Equal(25, results.Values.Count(r => r.Check.StartsWith("Defender for Endpoint: ", StringComparison.Ordinal)));
+        Assert.Contains("Defender for Endpoint: Update app 30", results.Keys);
+        Assert.DoesNotContain("Defender for Endpoint: Update app 5", results.Keys);
+    }
+
+    [Fact]
+    public async Task Secure_Score_without_improvement_actions_is_not_applicable()
+    {
+        var tenant = new Tenant();
+        tenant.Answers["secureScores"] = V("""{"createdDateTime":"2026-12-12T00:00:00Z","currentScore":80,"maxScore":100}""");
+
+        var results = await tenant.RunAsync(areas: new[] { "Recommendations" });
+
+        Assert.Equal("n/a", results["Secure Score improvement actions"].Result);
+        Assert.Equal("Pass", results["Entra ID recommendations"].Result);
     }
 
     [Fact]

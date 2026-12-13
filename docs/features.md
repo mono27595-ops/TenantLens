@@ -30,7 +30,7 @@ These work the same way on every tab:
 > [!WARNING]
 > Exported files can contain sensitive tenant data: names and email addresses, group memberships, Intune configuration, and the locations of files and who can open them. Tenant Lens keeps data on your PC, but an exported file is no longer under its control. Save exports only where other people cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
 - **Status line:** under the results, it shows how many results were found, or why the search failed.
-- **Warnings:** on Intune assignments, SharePoint access and Cleanup report, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email hunt has no partial results: if a query fails, the status line shows the error.
+- **Warnings:** on Intune assignments, SharePoint access, Cleanup report and User requests, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email hunt has no partial results: if a query fails, the status line shows the error.
 
 ## Email hunt
 
@@ -250,6 +250,37 @@ The same device often appears twice, once as an Entra device and once as an Intu
 - The tab reads every user, device and group in the tenant, so in a large tenant the search can take a few minutes.
 - If an option cannot be read, for example sign-in dates without an Entra ID P1 licence, the warning bar names it with the error, and the other options are still listed.
 
+## User requests
+
+Lists what users asked admins for, in one table, so nothing waits unanswered in an admin center you do not check often. Choose the kinds of request, then select **Search**. It lists the requests of the last 30 days, and pending ones of any age, with the pending ones first.
+
+### Options
+
+- **App consent:** users asking an admin to approve an app, through the admin consent workflow. One row for each user who asked, with the app, the permissions it wants and the user's reason.
+- **Reported emails** (Exchange Online): emails users reported with the Report button in Outlook, as phishing, spam or not junk. Admin submissions are left out. The row gives the subject and sender, the category the user chose, Microsoft's verdict, and whether it was an attack simulation.
+- **Access packages** (Entra ID P2): users requesting an access package, or giving one up, in entitlement management, with their justification. Requests made by admins or by the system are left out.
+- **Only pending:** hides the requests an admin has already answered.
+
+### Results
+
+| Column | Meaning |
+| --- | --- |
+| Type | App consent, Reported email or Access package |
+| Requested by | The user's name and address |
+| Request | The app and its permissions, the reported email and its sender, or the access package |
+| Requested | When the user made the request, in local time |
+| Status | **Pending**, **Completed** or **Expired** for app consent; **Not reviewed** or **Reviewed:** with the admin's verdict for reported emails; **Pending approval**, **Approved**, **Denied**, **Failed** and so on for access packages |
+| Details | The user's reason, or what Microsoft found in a reported email |
+
+A request is pending while an admin still has to act on it: an app consent request in progress, a reported email no admin reviewed, or an access package request awaiting approval.
+
+### Limits
+
+- Tenant Lens only lists the requests. Approve, deny or review them in the Entra admin center or the Defender portal.
+- App consent requests exist only when the admin consent workflow is turned on. The Health check reports it when it is off.
+- PIM role activation requests are not listed: Microsoft allows an app to read them only with a ReadWrite permission, which goes against the read-only principle.
+- Licence requests from the Microsoft 365 admin center, Teams app requests and SharePoint access requests have no API that Tenant Lens can read.
+
 ## Health check
 
 Checks settings and objects across the tenant and lists each check as **Pass**, **Issue** or **n/a**. Select **Run**; the status line shows how many checks have finished.
@@ -319,12 +350,23 @@ Each check needs only its own permissions, so add only those for the checks you 
 | | Service health incidents | A Microsoft 365 service has an open incident |
 | | Message center actions due | A Message center post asks for action within 60 days |
 | | Security and technical contacts | The organization profile has no technical or security contact |
+| Recommendations | Secure Score improvement actions | An improvement action is not done. Actions marked in the Defender portal as risk accepted or handled by a third party are left out |
+| | Entra ID recommendations | Entra ID lists an active recommendation. Completed, dismissed and postponed ones are left out |
+| | Defender for Endpoint security recommendations | Defender lists an active recommendation for at least one onboarded device |
+
+The Recommendations area gathers what Microsoft's own panels suggest fixing. Each check has a summary row, and below it one row per open recommendation, named after its source:
+
+- **Secure Score:** the service, the points it has and could have, the user impact and effort, and a link to the action in the Defender portal. Most points first.
+- **Entra:** the priority, Microsoft's description of what was found (such as how many users are affected) and a link to the first step. High priority first.
+- **Defender for Endpoint:** how many devices are exposed, their vulnerabilities, whether an exploit is public or an alert is active, and how it is fixed. Only the 25 with the most impact are listed; the summary row gives the total.
+
+The status line counts these rows apart from the checks.
 
 The email DNS checks look up the tenant's own verified domains (not the onmicrosoft.com ones) through the PC's DNS resolver, like any other program. Unused domains are checked too: they also need SPF and DMARC records, so they cannot be used to spoof mail.
 
 ### Not checked yet
 
-Exchange Online, Security & Compliance and Teams settings are planned but not built yet. For app-only use, Microsoft offers them only through PowerShell modules, whose underlying APIs are not documented. They include transport and inbox rules, forwarding, anti-spam and Safe Links policies, mailbox delegation, SMTP AUTH, the audit log setting, DLP, retention and Teams external access.
+Exchange Online, Security & Compliance and Teams settings are not checked. For app-only use, Microsoft offers them only through PowerShell modules, whose underlying APIs are undocumented POST calls, which the read-only principle excludes. They include transport and inbox rules, forwarding, anti-spam and Safe Links policies, mailbox delegation, SMTP AUTH, the audit log setting, DLP, retention and Teams external access.
 
 Checks that need someone's judgement are not automated, such as whether the emergency access accounts are tested, or whether a backup restore was tested.
 

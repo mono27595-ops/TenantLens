@@ -32,12 +32,14 @@ public sealed partial class MainWindow : Window
     private readonly SortableResults<IntuneAssignmentItem> _intuneResults;
     private readonly SortableResults<SharePointAccessItem> _sharePointResults;
     private readonly SortableResults<CleanupItem> _cleanupResults;
+    private readonly SortableResults<RequestItem> _requestResults;
     private readonly SortableResults<HealthCheckItem> _healthResults;
     private readonly SortableResults<HealthCheckItem> _userCheckResults;
 
     // The full results; the tables show all of them, or only the issues when "Only issues" is checked.
     private List<HealthCheckItem> _healthItems = new();
     private List<HealthCheckItem> _userCheckItems = new();
+    private List<RequestItem> _requestItems = new();
     private readonly List<CheckBox> _healthAreaBoxes = new();
     private readonly CheckBox _healthAllAreasBox = new() { Content = "All areas" };
     private readonly AppConfig _config = AppConfig.Load();
@@ -72,6 +74,10 @@ public sealed partial class MainWindow : Window
             ("Type", r => r.Type), ("Name", r => r.Name), ("Details", r => r.Details), ("Last activity", r => r.LastActivity),
             ("Created", r => r.Created), ("Reason", r => r.Reason), ("Status", r => r.Status), ("Object ID", r => r.ObjectId));
         _cleanupResults.EnableHorizontalScroll(CleanupTableScroll, CleanupTable);
+        _requestResults = new(RequestsHeader, RequestsResultsList, header,
+            ("Type", r => r.Type), ("Requested by", r => r.RequestedBy), ("Request", r => r.Subject), ("Requested", r => r.Requested),
+            ("Status", r => r.Status), ("Details", r => r.Details));
+        _requestResults.EnableHorizontalScroll(RequestsTableScroll, RequestsTable);
         _healthResults = new(HealthHeader, HealthResultsList, header,
             ("Area", r => r.Area), ("Check", r => r.Check), ("Result", r => r.Result), ("Details", r => r.Details));
         _healthResults.EnableHorizontalScroll(HealthTableScroll, HealthTable);
@@ -278,6 +284,12 @@ public sealed partial class MainWindow : Window
         InactiveUsersBox.IsChecked = InactiveUsersBox.IsChecked == true && Uses(Products.EntraP1);
         IntuneDevicesBox.Visibility = Uses(Products.Intune) ? Visibility.Visible : Visibility.Collapsed;
         IntuneDevicesBox.IsChecked = IntuneDevicesBox.IsChecked == true && Uses(Products.Intune);
+
+        // Reported emails need Exchange Online; access packages need Entra ID P2 (entitlement management).
+        ReportedEmailsBox.Visibility = Uses(Products.Exchange) ? Visibility.Visible : Visibility.Collapsed;
+        ReportedEmailsBox.IsChecked = ReportedEmailsBox.IsChecked == true && Uses(Products.Exchange);
+        AccessPackagesBox.Visibility = Uses(Products.EntraP2) ? Visibility.Visible : Visibility.Collapsed;
+        AccessPackagesBox.IsChecked = AccessPackagesBox.IsChecked == true && Uses(Products.EntraP2);
 
         RebuildHealthAreas();
     }
@@ -820,6 +832,9 @@ public sealed partial class MainWindow : Window
     private async void CleanupExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_cleanupResults, "Cleanup report", CleanupStatusText);
 
+    private async void RequestsExportButton_Click(object sender, RoutedEventArgs e) =>
+        await ExportAsync(_requestResults, "User requests", RequestsStatusText);
+
     /// <summary>Saves the results, in their current order, to an Excel file the user chooses.</summary>
     private async Task ExportAsync<T>(SortableResults<T> results, string name, TextBlock status, params (string Title, Func<T, string> Value)[] extra)
     {
@@ -872,6 +887,7 @@ public sealed partial class MainWindow : Window
         IntunePanel.Visibility = sender.SelectedItem == IntuneTab ? Visibility.Visible : Visibility.Collapsed;
         SharePointPanel.Visibility = sender.SelectedItem == SharePointTab ? Visibility.Visible : Visibility.Collapsed;
         CleanupPanel.Visibility = sender.SelectedItem == CleanupTab ? Visibility.Visible : Visibility.Collapsed;
+        RequestsPanel.Visibility = sender.SelectedItem == RequestsTab ? Visibility.Visible : Visibility.Collapsed;
         HealthPanel.Visibility = sender.SelectedItem == HealthTab ? Visibility.Visible : Visibility.Collapsed;
         UserCheckPanel.Visibility = sender.SelectedItem == UserCheckTab ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -1053,6 +1069,95 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void RequestsSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!RequestsSearchButton.IsEnabled)
+        {
+            return;
+        }
+
+        var options = new RequestOptions(AppConsentBox.IsChecked == true, ReportedEmailsBox.IsChecked == true, AccessPackagesBox.IsChecked == true);
+        if (!(options.AppConsent || options.ReportedEmails || options.AccessPackages))
+        {
+            RequestsStatusText.Text = "Choose at least one kind of request.";
+            return;
+        }
+
+        if (!await EnsureConnectedAsync(RequestsStatusText))
+        {
+            return;
+        }
+
+        _requestItems = new();
+        _requestResults.Clear();
+        RequestsWarning.IsOpen = false;
+        UpdateRequestsEmptyState("Searching...", "Reading the requests users made.");
+        RequestsSearchButton.IsEnabled = false;
+        RequestsProgress.IsActive = true;
+        RequestsStatusText.Text = "Searching...";
+        try
+        {
+            var result = await new RequestsService(GraphTokenAsync).SearchAsync(options, DateTimeOffset.UtcNow, CancellationToken.None);
+            _requestItems = result.Items;
+            ShowRequests();
+
+            var pending = result.Items.Count(i => i.IsPending);
+            var counts = result.Items.GroupBy(i => i.Type).Select(g => $"{g.Count():N0} {g.Key.ToLowerInvariant()}");
+            RequestsStatusText.Text = result.Items.Count == 0
+                ? string.Empty
+                : $"Found {result.Items.Count:N0} request(s), {pending:N0} pending: {string.Join(", ", counts)}. Answer them in the admin centers.";
+            if (result.Failures.Count > 0)
+            {
+                RequestsWarning.Title = $"Results may be incomplete: {result.Failures.Count} source(s) could not be read";
+                RequestsWarningText.Text = string.Join(Environment.NewLine, result.Failures);
+                RequestsWarning.IsOpen = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            RequestsStatusText.Text = "Search failed: " + ex.Message;
+            UpdateRequestsEmptyState("Search failed", "See the message below.");
+        }
+        finally
+        {
+            RequestsProgress.IsActive = false;
+            RequestsSearchButton.IsEnabled = true;
+        }
+    }
+
+    private void RequestsOnlyPendingBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_requestItems.Count > 0)
+        {
+            ShowRequests();
+        }
+    }
+
+    /// <summary>Shows every request, or only the pending ones when "Only pending" is checked.</summary>
+    private void ShowRequests()
+    {
+        _requestResults.Clear();
+        foreach (var item in _requestItems.Where(i => RequestsOnlyPendingBox.IsChecked != true || i.IsPending))
+        {
+            _requestResults.Add(item);
+        }
+
+        UpdateRequestsEmptyState(
+            _requestItems.Count == 0 ? "No requests" : "Nothing pending",
+            _requestItems.Count == 0
+                ? "No user made a request in the last 30 days, and none is pending."
+                : "Every request has been answered. Clear \"Only pending\" to see them.");
+    }
+
+    private void UpdateRequestsEmptyState(string title, string detail)
+    {
+        RequestsEmptyTitle.Text = title;
+        RequestsEmptyDetail.Text = detail;
+        RequestsEmptyPanel.Visibility = _requestResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RequestsResultsList.Visibility = _requestResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RequestsExportButton.IsEnabled = _requestResults.Count > 0;
+    }
+
     private void UpdateCleanupEmptyState(string title, string detail)
     {
         CleanupEmptyTitle.Text = title;
@@ -1137,8 +1242,11 @@ public sealed partial class MainWindow : Window
             _healthItems = results;
             ShowResults(_healthResults, _healthItems, HealthOnlyIssuesBox);
 
-            int Of(string result) => results.Count(r => r.Result == result);
-            HealthStatusText.Text = $"{Of("Pass")} passed, {Of("Issue")} with issues, {Of("n/a")} n/a. Hover over a result to see the permission it needs.";
+            // Recommendations are listed under their check, so they are counted apart from the checks.
+            int Of(string result) => results.Count(r => r.Result == result && !r.IsRecommendation);
+            var recommendations = results.Count(r => r.IsRecommendation);
+            var listed = recommendations > 0 ? $" {recommendations} open recommendation(s) listed." : string.Empty;
+            HealthStatusText.Text = $"{Of("Pass")} passed, {Of("Issue")} with issues, {Of("n/a")} n/a.{listed} Hover over a result to see the permission it needs.";
             UpdateHealthEmptyState("No issues", "Every check passed or is n/a. Clear \"Only issues\" to see them.");
         }
         catch (Exception ex)

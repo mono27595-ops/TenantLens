@@ -14,6 +14,8 @@ No user signs in to Tenant Lens. It signs in as the app itself, with a certifica
 > - **SharePoint access:** every user, group and other directory object, and every file on every SharePoint site and OneDrive. Tenant Lens reads only permissions, not file contents, but these permissions allow both.
 > - **Cleanup report:** every user, group and Entra device, every device managed by Intune with its hardware details, and, for inactive users, **all sign-in and audit logs** of the tenant. Tenant Lens reads only each user's last sign-in date, but `AuditLog.Read.All` allows reading every log.
 >
+> - **User requests:** every app consent request with the user's reason, the emails users reported (subject, sender and recipient, not the content), and every access package request.
+>
 > - **Health check:** with all its permissions, the settings of most of the tenant, and Defender incidents and vulnerabilities. It never reads BitLocker keys or LAPS passwords.
 >
 > Adding only the permissions for the tabs you use limits what a stolen certificate can read.
@@ -130,11 +132,12 @@ The Health check tab reads many areas of the tenant, so it needs more permission
 | `DeviceManagementManagedDevices.Read.All` | Compliance, check-in, BitLocker, Windows 10, duplicates, Autopilot, Defender onboarding |
 | `BitlockerKey.ReadBasic.All` | Recovery keys stored in Entra ID. It reads only key IDs, never the keys |
 | `DeviceLocalCredential.ReadBasic.All` | Windows LAPS coverage. It reads only device IDs, never the passwords |
-| `SecurityIncident.Read.All`, `SecurityEvents.Read.All`, `SecurityIdentitiesSensors.Read.All` | Open incidents, Secure Score, Defender for Identity sensors |
+| `SecurityIncident.Read.All`, `SecurityEvents.Read.All`, `SecurityIdentitiesSensors.Read.All` | Open incidents, Secure Score and its improvement actions, Defender for Identity sensors |
+| `DirectoryRecommendations.Read.All` | Entra ID recommendations (the list in the Entra admin center under **Overview > Recommendations**) |
 | `SharePointTenantSettings.Read.All` | Tenant sharing level |
 | `LicenseAssignment.Read.All`, `ServiceHealth.Read.All`, `ServiceMessage.Read.All` | Licences and subscriptions, service health, Message center |
 
-**Defender for Endpoint API.** In **API permissions > Add a permission > APIs my organization uses**, search for **WindowsDefenderATP** and add the application permissions **`Machine.Read.All`** (onboarding and sensors) and **`Vulnerability.Read.All`** (exploited vulnerabilities), then grant admin consent.
+**Defender for Endpoint API.** In **API permissions > Add a permission > APIs my organization uses**, search for **WindowsDefenderATP** and add the application permissions **`Machine.Read.All`** (onboarding and sensors), **`Vulnerability.Read.All`** (exploited vulnerabilities) and **`SecurityRecommendation.Read.All`** (security recommendations), then grant admin consent.
 
 ### User checker permissions
 
@@ -157,6 +160,18 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 ```
 
 Without it, the mail check shows n/a with a 401 error.
+
+### User requests permissions
+
+Each option of the User requests tab needs one Microsoft Graph application permission. Add only those for the options you use:
+
+| Permission | Option | Reads |
+| --- | --- | --- |
+| `ConsentRequest.Read.All` | App consent | Requests from users to approve an app, with the permissions asked for and the user's reason. The requests exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is turned on |
+| `ThreatSubmission.Read.All` | Reported emails | Emails users reported with the Report button: subject, sender, recipient, the category they chose and Microsoft's verdict, not the message content. Needs Exchange Online; the verdict needs Defender for Office 365 |
+| `EntitlementManagement.Read.All` | Access packages | Access package requests, with the requestor and their justification. It can also read every catalog, access package and assignment. Needs Entra ID P2 or Entra ID Governance |
+
+PIM role activation requests are not listed: Microsoft allows an app to read them only with a ReadWrite permission, which Tenant Lens never asks for.
 
 ## 5. Connect
 

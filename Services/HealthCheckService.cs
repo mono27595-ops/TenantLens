@@ -20,9 +20,15 @@ public enum HealthStatus
     NotApplicable
 }
 
+/// <summary>One recommendation that a check found, shown as its own row under the check.</summary>
+public sealed record HealthFinding(string Name, string Details);
+
 /// <summary>The result of one check: its status and a sentence that explains it.</summary>
 public sealed record HealthOutcome(HealthStatus Status, string Details)
 {
+    /// <summary>Recommendations the check found, each shown as its own row with the Issue result.</summary>
+    public IReadOnlyList<HealthFinding> Findings { get; init; } = System.Array.Empty<HealthFinding>();
+
     public static HealthOutcome Pass(string details) => new(HealthStatus.Pass, details);
     public static HealthOutcome Issue(string details) => new(HealthStatus.Issue, details);
     public static HealthOutcome NotApplicable(string details) => new(HealthStatus.NotApplicable, details);
@@ -30,7 +36,8 @@ public sealed record HealthOutcome(HealthStatus Status, string Details)
 
 /// <summary>
 /// Checks settings and objects across the tenant and reports each as Pass, Issue or n/a. It reads Microsoft Graph,
-/// and the Defender for Endpoint API with GET requests only, and public DNS records.
+/// and the Defender for Endpoint API with GET requests only, and public DNS records. It also lists the open
+/// recommendations of Microsoft's own panels, one row each.
 /// A check whose permission, licence or feature is missing reports n/a instead of failing the others.
 /// </summary>
 public sealed partial class HealthCheckService
@@ -79,7 +86,7 @@ public sealed partial class HealthCheckService
     /// <summary>The areas the checks belong to, in the order they run, so the window can offer them as options.</summary>
     public static IReadOnlyList<string> Areas { get; } = new[]
     {
-        AreaConnectors, AreaIdentity, AreaApplications, AreaIntune, AreaDefender, AreaEmail, AreaSharePoint, AreaLicensing
+        AreaConnectors, AreaIdentity, AreaApplications, AreaIntune, AreaDefender, AreaEmail, AreaSharePoint, AreaLicensing, AreaRecommendations
     };
 
     /// <summary>The number of checks in the areas, or in all areas when null, for progress.</summary>
@@ -112,7 +119,13 @@ public sealed partial class HealthCheckService
             }
         }));
 
-        return checks.Zip(outcomes, (check, outcome) => new HealthCheckItem
+        return checks.Zip(outcomes, Rows).SelectMany(rows => rows).ToList();
+    }
+
+    /// <summary>The check's own row, then a row for each recommendation it found.</summary>
+    private static IEnumerable<HealthCheckItem> Rows(Check check, HealthOutcome outcome)
+    {
+        yield return new HealthCheckItem
         {
             Area = check.Area,
             Check = check.Name,
@@ -124,7 +137,19 @@ public sealed partial class HealthCheckService
             },
             Details = outcome.Details,
             Needs = check.Needs
-        }).ToList();
+        };
+        foreach (var finding in outcome.Findings)
+        {
+            yield return new HealthCheckItem
+            {
+                Area = check.Area,
+                Check = finding.Name,
+                Result = "Issue",
+                Details = finding.Details,
+                Needs = check.Needs,
+                IsRecommendation = true
+            };
+        }
     }
 
     private Task<HealthOutcome> RunOneAsync(Check check) => RunCheckAsync(check.Run, check.Needs, _ct);
@@ -142,6 +167,7 @@ public sealed partial class HealthCheckService
         checks.AddRange(DefenderChecks());
         checks.AddRange(EmailDnsChecks());
         checks.AddRange(SharePointAndLicensingChecks());
+        checks.AddRange(RecommendationChecks());
         return checks;
     }
 

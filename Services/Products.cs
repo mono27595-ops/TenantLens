@@ -35,12 +35,12 @@ public static class Products
     public static IReadOnlyList<Product> All { get; } = new[]
     {
         new Product(EntraP1, "Sign-in data: inactive users, MFA registration, failed and blocked sign-ins, dynamic groups."),
-        new Product(EntraP2, "Risky users and sign-ins (Identity Protection), and Privileged Identity Management."),
+        new Product(EntraP2, "Risky users and sign-ins (Identity Protection), Privileged Identity Management, and access package requests."),
         new Product(WorkloadId, "Risky service principals."),
         new Product(EntraConnect, "Directory sync from Active Directory: last sync, sync errors, password hash sync."),
         new Product(Intune, "The Intune assignments tab, and device, compliance, BitLocker, LAPS and Apple checks."),
         new Product(SharePoint, "The SharePoint access tab and the sharing level check."),
-        new Product(Exchange, "Mail flow of a user (message trace), and SPF, DKIM and DMARC records."),
+        new Product(Exchange, "Mail flow of a user (message trace), emails users reported, and SPF, DKIM and DMARC records."),
         new Product(DefenderEndpoint, "Device onboarding, isolation, sensors, vulnerabilities and alerts."),
         new Product(DefenderXdr, "Open security incidents, also those involving a user."),
         new Product(DefenderIdentity, "Defender for Identity sensor health."),
@@ -98,13 +98,16 @@ public static class Products
         Add(Graph, "AuditLog.Read.All", "Audit logs, and with Entra ID P1 sign-in logs and MFA registration. It can read all sign-in and audit logs.");
         Add(Graph, "Policy.Read.All", "Conditional Access, security defaults, guest and consent settings: Health check.");
         Add(Graph, "RoleManagement.Read.Directory", "Admin roles and PIM: Health check.");
-        Add(Graph, "SecurityEvents.Read.All", "Secure Score: Health check.");
+        Add(Graph, "SecurityEvents.Read.All", "Secure Score and its improvement actions: Health check.");
+        Add(Graph, "DirectoryRecommendations.Read.All", "Entra ID recommendations: Health check.");
+        Add(Graph, "ConsentRequest.Read.All", "Requests from users to approve an app: User requests.");
         Add(Graph, "ServiceHealth.Read.All", "Service incidents: Health check.");
         Add(Graph, "ServiceMessage.Read.All", "Message center: Health check.");
 
         if (used.Contains(EntraP2))
         {
             Add(Graph, "IdentityRiskyUser.Read.All", "Risky users: Health check, User checker.");
+            Add(Graph, "EntitlementManagement.Read.All", "Access package requests: User requests.");
         }
         if (used.Contains(WorkloadId))
         {
@@ -133,6 +136,7 @@ public static class Products
         if (used.Contains(Exchange))
         {
             Add(Graph, "ExchangeMessageTrace.Read.All", "Message trace of a user: User checker. Needs a one-time setup step in the tenant.");
+            Add(Graph, "ThreatSubmission.Read.All", "Emails users reported as phishing or junk: User requests.");
         }
         if (used.Contains(DefenderXdr))
         {
@@ -152,6 +156,7 @@ public static class Products
             Add(DefenderApi, "Machine.Read.All", "Devices in Defender, isolation and sensors.");
             Add(DefenderApi, "Vulnerability.Read.All", "Vulnerabilities on devices.");
             Add(DefenderApi, "Alert.Read.All", "Open alerts on a device: User checker.");
+            Add(DefenderApi, "SecurityRecommendation.Read.All", "Security recommendations: Health check.");
         }
 
         return list;

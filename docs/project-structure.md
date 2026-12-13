@@ -25,7 +25,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, Health check and User checker tabs, the title bar buttons (Settings, About, Connect) and Excel export. |
+| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, Connect) and Excel export. |
 | `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate file and theme. |
 
 ## Controls
@@ -46,6 +46,7 @@ TenantLens/
 | `IntuneAssignmentItem.cs` | A row of the Intune assignments results. |
 | `SharePointAccessItem.cs` | A row of the SharePoint access results. |
 | `CleanupItem.cs` | A row of the Cleanup report results. |
+| `RequestItem.cs` | A row of the User requests results. |
 | `HealthCheckItem.cs` | A row of the Health check and User checker results. |
 
 ## Services
@@ -57,7 +58,8 @@ TenantLens/
 | `IntuneAssignmentService.cs` | Intune assignments: finds the group, then reads each Intune area (Graph beta). |
 | `SharePointAccessService.cs` | SharePoint access: goes through sites, libraries, folders and files and checks their permissions. |
 | `CleanupService.cs` | Cleanup report: lists inactive users and devices, and empty groups. |
-| `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, and SharePoint, licensing and service. `HealthCheckService.Products.cs` lists which products each check needs. |
+| `RequestsService.cs` | User requests: app consent requests, reported emails and access package requests. |
+| `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, SharePoint, licensing and service, and recommendations from Microsoft's own panels. `HealthCheckService.Products.cs` lists which products each check needs. |
 | `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. `UserCheckService.Security.cs` adds mail trace, incidents, eDiscovery holds and Defender for Endpoint checks. |
 | `Products.cs` | The products the tenant uses, and the least-privileged permissions each needs. |
 | `CheckHelpers.cs` | Shared by the health check and user checker: running one check, and reading API answers. |

@@ -55,7 +55,8 @@ internal static class CheckHelpers
         }
     }
 
-    private static bool IsLicence(string message) =>
+    /// <summary>True when a refusal is about a missing licence rather than a missing permission.</summary>
+    public static bool IsLicence(string message) =>
         new[] { "licen", "SKU", "premium", "AadPremium" }.Any(word => message.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Calls a read that may fail because a licence or feature is missing; such a failure gives null.</summary>
@@ -81,6 +82,10 @@ internal static class CheckHelpers
 
     public static long Number(JsonElement item, string name) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt64() : 0;
+
+    /// <summary>A number that may have decimals, such as Secure Score points; 0 when missing.</summary>
+    public static double Real(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
 
     public static List<string> Strings(JsonElement item, string name) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array

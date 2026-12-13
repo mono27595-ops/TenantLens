@@ -53,6 +53,8 @@ public sealed partial class HealthCheckService
         ["DKIM records for Exchange Online"] = new[] { Products.Exchange },
 
         ["Tenant sharing level"] = new[] { Products.SharePoint },
+
+        ["Defender for Endpoint security recommendations"] = new[] { Products.DefenderEndpoint },
     };
 
     /// <summary>The check names that need products, so a test can make sure each one exists.</summary>

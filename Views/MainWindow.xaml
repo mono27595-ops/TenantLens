@@ -76,6 +76,7 @@
                 <SelectorBarItem x:Name="IntuneTab" Text="Intune assignments" />
                 <SelectorBarItem x:Name="SharePointTab" Text="SharePoint access" />
                 <SelectorBarItem x:Name="CleanupTab" Text="Cleanup report" />
+                <SelectorBarItem x:Name="RequestsTab" Text="User requests" />
                 <SelectorBarItem x:Name="HealthTab" Text="Health check" />
                 <SelectorBarItem x:Name="UserCheckTab" Text="User checker" />
             </SelectorBar>
@@ -486,6 +487,115 @@
                     <!-- Hidden while idle, so the message lines up with the table. -->
                     <ProgressRing x:Name="CleanupProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind CleanupProgress.IsActive, Mode=OneWay}" />
                     <TextBlock x:Name="CleanupStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Grid>
+            <!-- User requests tab -->
+            <Grid x:Name="RequestsPanel" Grid.Row="2" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- The same layout as the Cleanup report tab: a one-line description, then the options. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="What users asked admins for in the last 30 days, and anything still pending. Read-only." VerticalAlignment="Center" FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button x:Name="RequestsSearchButton" Grid.Column="1" Content="Search" Click="RequestsSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24" Height="32" VerticalAlignment="Center">
+                        <CheckBox x:Name="AppConsentBox" Content="App consent" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Users asking an admin to approve an app (admin consent workflow)." />
+                        <CheckBox x:Name="ReportedEmailsBox" Content="Reported emails" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Emails users reported as phishing, spam or not junk, with Microsoft's verdict." />
+                        <CheckBox x:Name="AccessPackagesBox" Content="Access packages" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Users requesting or giving up an access package (Entra ID Governance)." />
+                        <CheckBox x:Name="RequestsOnlyPendingBox" Content="Only pending" MinWidth="0" MinHeight="32" VerticalAlignment="Center" Click="RequestsOnlyPendingBox_Click" ToolTipService.ToolTip="Hide requests an admin has already answered" />
+                    </StackPanel>
+                    <Button x:Name="RequestsExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="RequestsExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <StackPanel Grid.Row="1">
+                    <InfoBar x:Name="RequestsWarning" Severity="Warning" IsOpen="False" Margin="0,12,0,0" Visibility="{x:Bind RequestsWarning.IsOpen, Mode=OneWay}">
+                        <InfoBar.Content>
+                            <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
+                                <TextBlock x:Name="RequestsWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                        </InfoBar.Content>
+                    </InfoBar>
+                </StackPanel>
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="RequestsTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="RequestsTable" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="RequestsHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="RequestsResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Type}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding RequestedBy}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Subject}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Requested}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Status}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="5" Text="{Binding Details}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="RequestsEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="RequestsEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="RequestsEmptyDetail" Text="Choose what to look for and select Search to list what users asked admins for." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="RequestsProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind RequestsProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="RequestsStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
             </Grid>
             <!-- Health check tab -->
