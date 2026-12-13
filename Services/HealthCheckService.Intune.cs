@@ -21,7 +21,7 @@ public sealed partial class HealthCheckService
         yield return new Check(AreaIntune, "Devices without a compliance policy", "DeviceManagementConfiguration.Read.All", SecureByDefaultAsync);
         yield return new Check(AreaIntune, "Devices not checked in for 30 days", "DeviceManagementManagedDevices.Read.All", NotCheckedInAsync);
         yield return new Check(AreaIntune, "BitLocker encryption", "DeviceManagementManagedDevices.Read.All", BitLockerAsync);
-        yield return new Check(AreaIntune, "BitLocker recovery keys stored in Entra ID", "DeviceManagementManagedDevices.Read.All, BitLockerKey.ReadBasic.All", RecoveryKeysAsync);
+        yield return new Check(AreaIntune, "BitLocker recovery keys stored in Entra ID", "DeviceManagementManagedDevices.Read.All, BitlockerKey.ReadBasic.All", RecoveryKeysAsync);
         yield return new Check(AreaIntune, "Windows LAPS coverage", "DeviceManagementManagedDevices.Read.All, DeviceLocalCredential.ReadBasic.All", LapsAsync);
         yield return new Check(AreaIntune, "Windows 10 devices", "DeviceManagementManagedDevices.Read.All", Windows10Async);
         yield return new Check(AreaIntune, "Duplicate devices", "DeviceManagementManagedDevices.Read.All", DuplicatesAsync);

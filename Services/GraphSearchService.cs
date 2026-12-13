@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,20 +14,17 @@ public sealed class GraphSearchService
     private static readonly HttpClient SharedHttp = new();
     private const string Base = "https://graph.microsoft.com/v1.0";
 
-    private readonly Func<Task<string>> _getToken;
-    private readonly HttpClient _http;
+    private readonly GraphReader _graph;
 
     /// <param name="getToken">Returns a Microsoft Graph access token.</param>
     /// <param name="http">The client for the requests; the shared one when null. Tests pass one with a fake handler.</param>
     public GraphSearchService(Func<Task<string>> getToken, HttpClient? http = null)
     {
-        _getToken = getToken;
-        _http = http ?? SharedHttp;
+        _graph = new GraphReader(getToken, http ?? SharedHttp);
     }
 
     public async Task<List<SearchResultItem>> SearchAsync(string email, CancellationToken ct = default)
     {
-        var token = await _getToken();
         var raw = email.Trim();
         var sink = new Dictionary<string, SearchResultItem>(StringComparer.OrdinalIgnoreCase);
 
@@ -40,11 +36,11 @@ public sealed class GraphSearchService
         var smtpUpper = ODataEscape("SMTP:" + raw.ToLowerInvariant());
         var proxies = $"proxyAddresses/any(p:p eq '{smtpLower}') or proxyAddresses/any(p:p eq '{smtpUpper}')";
 
-        await QueryAsync(_http, Url("users", $"mail eq '{e}' or userPrincipalName eq '{e}'", UserSelect, count: false), "User", raw, token, useConsistency: false, sink, ct);
-        await QueryAsync(_http, Url("users", proxies, UserSelect, count: true), "User", raw, token, useConsistency: true, sink, ct);
-        await QueryAsync(_http, Url("users", $"otherMails/any(m:m eq '{e}')", UserSelect, count: true), "User", raw, token, useConsistency: true, sink, ct);
-        await QueryAsync(_http, Url("groups", $"mail eq '{e}'", GroupSelect, count: false), "Group", raw, token, useConsistency: false, sink, ct);
-        await QueryAsync(_http, Url("groups", proxies, GroupSelect, count: true), "Group", raw, token, useConsistency: true, sink, ct);
+        await QueryAsync(Url("users", $"mail eq '{e}' or userPrincipalName eq '{e}'", UserSelect, count: false), "User", raw, useConsistency: false, sink, ct);
+        await QueryAsync(Url("users", proxies, UserSelect, count: true), "User", raw, useConsistency: true, sink, ct);
+        await QueryAsync(Url("users", $"otherMails/any(m:m eq '{e}')", UserSelect, count: true), "User", raw, useConsistency: true, sink, ct);
+        await QueryAsync(Url("groups", $"mail eq '{e}'", GroupSelect, count: false), "Group", raw, useConsistency: false, sink, ct);
+        await QueryAsync(Url("groups", proxies, GroupSelect, count: true), "Group", raw, useConsistency: true, sink, ct);
 
         return sink.Values.OrderBy(r => r.ObjectType).ThenBy(r => r.DisplayName).ToList();
     }
@@ -56,29 +52,16 @@ public sealed class GraphSearchService
     private static string Url(string collection, string filter, string select, bool count) =>
         $"{collection}?{(count ? "$count=true&" : string.Empty)}$filter={Uri.EscapeDataString(filter)}&$select={select}&$top=50";
 
-    private static async Task QueryAsync(
-        HttpClient http,
+    private async Task QueryAsync(
         string path,
         string objectType,
         string email,
-        string token,
         bool useConsistency,
         Dictionary<string, SearchResultItem> sink,
         CancellationToken ct)
     {
-        // After cancelling, send nothing more. HttpClient leaves this check to its handler.
-        ct.ThrowIfCancellationRequested();
-        using var request = new HttpRequestMessage(HttpMethod.Get, Base + "/" + path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (useConsistency)
-        {
-            request.Headers.Add("ConsistencyLevel", "eventual");
-        }
-
-        using var response = await http.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
-
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        // GraphReader checks for Stop before each request, retries when throttled and keeps requests on Graph.
+        using var document = await _graph.GetAsync(Base + "/" + path, ct, eventual: useConsistency);
         if (!document.RootElement.TryGetProperty("value", out var values))
         {
             return;

@@ -1,13 +1,14 @@
 # TenantLens
 
-Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, Health check, User checker) through Microsoft Graph.
+Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, Health check, User checker) through Microsoft Graph, the SharePoint REST API, the Defender for Endpoint API and public DNS.
 
 ## Tech stack
 - C# (`LangVersion` latest, nullable enabled) on .NET 10, SDK pinned to `10.0.405` in `global.json`
 - WinUI 3 / Windows App SDK 2.7, unpackaged (`WindowsPackageType=None`), `win-x64` only
 - MSAL (`Microsoft.Identity.Client`) for app-only certificate auth; no client secret, no user sign-in
 - Graph is called with raw `HttpClient` plus `System.Text.Json`; there is no Graph SDK
-- Graph **beta** used for intune functionality (`https://graph.microsoft.com/beta/`)
+- Graph **beta** (`https://graph.microsoft.com/beta/`) is used by the Intune assignments tab, the Health check and the User checker
+- Windows App SDK stays at the runtime version winget offers (`winget install -e --id Microsoft.WindowsAppRuntime.2`); a newer one stops the app from starting on machines set up from the README
 
 ## Structure
 - Root: `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, build files
@@ -35,12 +36,11 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - SonarQube requires 80% coverage of new code in `Services/` and `Models/`; `Views/`, `Controls/` and `App.xaml.cs` are excluded from coverage
 - A service that calls Graph or SharePoint takes an optional `HttpClient`, so tests can pass one built on `FakeGraph`
 - Tests never touch real user files: use `TempFolder`, and the `AppConfig.Load(path)` / `Save(path)` overloads
-- The test project has its own `packages.lock.json`
 
 ## Dependencies and lock files
 - Package versions are pinned exactly and locked with `RestorePackagesWithLockFile`
 - One `packages.lock.json` serves every app build: `EnableTrimAnalyzer` makes normal builds restore the trimming package too, so they match `build.ps1` (which restores in locked mode)
-- After changing packages, run `dotnet restore --force-evaluate` for the app and for the test project
+- After changing packages, run `dotnet restore --force-evaluate` for the app and for the test project (it has its own `packages.lock.json`)
 - `build.ps1` packs only the libraries its trimmed build keeps (`UseTrimmedLibraries` in the csproj): `WinRT.Runtime` stays untrimmed, `Microsoft.InteractiveExperiences.Projection` is forced trimmable; after a package update, check the exe size and run the app
 
 ## Code style (from existing code)
@@ -52,21 +52,31 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - In `Services/`, catch only specific exceptions with filters: `catch (Exception ex) when (ex is IOException or ...)`; a bare `catch` is only for cleanup followed by `throw;`
 - UI event handlers in `MainWindow` catch all exceptions and show the message, because an unhandled one closes the app
 - Async Graph calls take a `CancellationToken`; when one area fails, record a warning and keep the other results
+- Each service calls `ct.ThrowIfCancellationRequested()` before a request: on .NET 10 `HttpClient` no longer checks the token before the handler, so Stop would not work otherwise
+- New Graph calls go through `GraphReader` (paging, retry on 429, host check, client headers), not a raw `HttpClient`
+- Health and user checks run through `CheckHelpers.RunCheckAsync`, which turns a missing permission, missing licence, missing setup or throttling into an n/a row with a short reason; never an alert
+- Theme-dependent brushes go in `App.xaml` styles (`SecondaryTextStyle`, `CardStyle`, `ErrorTextStyle`); a brush looked up in code does not follow the theme chosen in Settings
 
 ## Project principles (full text in `docs/project-principles.md`; every change must follow them)
-- Features cover what the Microsoft admin centers make hard or impossible; users are experienced tenant admins
+- Features cover what admin panels make inconvenient or impossible; users are experienced tenant admins
 - Read-only: only GET requests to Graph, SharePoint, and the Defender for Endpoint API (a `$batch` POST may hold only GETs), only `*.Read*` permissions, never `Write`. The health check also reads public DNS records of the tenant domains
-- When there are several ways to do something, use the most secure: certificate or delegated auth, never client secrets
+- When there are several ways to do something, use the most secure: certificate auth, never client secrets or plain-text credentials
 - Least privilege: a feature adds only the permissions it needs, and `docs/entra-setup.md` lists each one and why. A check that needs a product is listed in that product's table (`HealthCheckService.Products.cs`, `UserCheckService.Requires`), and its permission goes in `Products.PermissionsFor`
-- Tenant-side setup steps go in `docs/entra-setup.md`, always describing the most secure option
-- Tenant data stays on the user's machine and is never sent to third-party services
-- Runs on Windows 10 1809 (build 17763) and later: keep `TargetPlatformMinVersion` at `10.0.17763.0`
+- Tenant-side setup steps go in `docs/entra-setup.md`, step by step
+- Data stays on the user's machine and is never sent to third-party services
+- Exchange Online, Security & Compliance and Teams PowerShell are not used: their REST endpoints are undocumented POST calls, which the read-only rule excludes
+- Requires Windows 10 1809 (build 17763) or later: keep `TargetPlatformMinVersion` at `10.0.17763.0`
 
 ## Security constraints
 - Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme, products)
 - `error.log` must contain only the error and stack location, never search results or credentials
 - Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care
 
+## Docs and manual testing
+- A change to a feature updates `docs/features.md`, `docs/entra-setup.md` (permissions and setup steps), `docs/project-structure.md` and the README in the same change
+- Before running the app to test first-start or settings flows, back up `%LOCALAPPDATA%\TenantLens\config.json`, and restore it afterwards
+
 ## Commits
+- Commit and push only when asked
 - Imperative, sentence-case subject with no prefix or trailing period, e.g. `Add SharePoint access search, settings, export and a single-file build`
 - Branch: `master`

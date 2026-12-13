@@ -57,12 +57,12 @@ TenantLens/
 | `IntuneAssignmentService.cs` | Intune assignments: finds the group, then reads each Intune area (Graph beta). |
 | `SharePointAccessService.cs` | SharePoint access: goes through sites, libraries, folders and files and checks their permissions. |
 | `CleanupService.cs` | Cleanup report: lists inactive users and devices, and empty groups. |
-| `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, and SharePoint, licensing and service. |
-| `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. |
+| `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, and SharePoint, licensing and service. `HealthCheckService.Products.cs` lists which products each check needs. |
+| `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. `UserCheckService.Security.cs` adds mail trace, incidents, eDiscovery holds and Defender for Endpoint checks. |
 | `Products.cs` | The products the tenant uses, and the least-privileged permissions each needs. |
 | `CheckHelpers.cs` | Shared by the health check and user checker: running one check, and reading API answers. |
 | `DnsLookup.cs` | Looks up SPF, DMARC and DKIM records through the Windows DNS resolver. |
-| `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for the Intune assignments, Cleanup report and Health check tabs: follows next pages on Graph only, retries throttled requests. |
+| `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for every tab except SharePoint access, which has its own retry for SharePoint and `$batch`: follows next pages on Graph only, retries throttled requests. |
 | `AccessMatcher.cs` | Decides whether a SharePoint permission applies to the person, and how. |
 | `InputText.cs` | Cleans and checks typed or pasted values before they are used in a query. |
 | `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`. |

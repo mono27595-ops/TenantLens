@@ -128,7 +128,7 @@ The Health check tab reads many areas of the tenant, so it needs more permission
 | `IdentityRiskyUser.Read.All`, `IdentityRiskyServicePrincipal.Read.All` | Risky users and service principals |
 | `DeviceManagementServiceConfig.Read.All`, `DeviceManagementApps.Read.All`, `DeviceManagementConfiguration.Read.All` | Apple tokens, Intune connectors and partners, compliance settings, unassigned policies |
 | `DeviceManagementManagedDevices.Read.All` | Compliance, check-in, BitLocker, Windows 10, duplicates, Autopilot, Defender onboarding |
-| `BitLockerKey.ReadBasic.All` | Recovery keys stored in Entra ID. It reads only key IDs, never the keys |
+| `BitlockerKey.ReadBasic.All` | Recovery keys stored in Entra ID. It reads only key IDs, never the keys |
 | `DeviceLocalCredential.ReadBasic.All` | Windows LAPS coverage. It reads only device IDs, never the passwords |
 | `SecurityIncident.Read.All`, `SecurityEvents.Read.All`, `SecurityIdentitiesSensors.Read.All` | Open incidents, Secure Score, Defender for Identity sensors |
 | `SharePointTenantSettings.Read.All` | Tenant sharing level |

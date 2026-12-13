@@ -451,7 +451,17 @@ public sealed partial class MainWindow : Window
             return true;
         }
 
-        var error = await ConnectAsync();
+        string? error;
+        try
+        {
+            error = await ConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            // The file picker or a dialog failed. The tabs call this before their own try, so it is caught here.
+            error = "Could not connect: " + ex.Message;
+        }
+
         if (!_appAuth.IsConnected)
         {
             status.Text = error ?? "Select Connect to sign in with the app's certificate first.";
@@ -464,7 +474,15 @@ public sealed partial class MainWindow : Window
     {
         if (!_appAuth.IsConnected)
         {
-            await ConnectAsync();
+            try
+            {
+                await ConnectAsync();
+            }
+            catch (Exception ex)
+            {
+                // The file picker or a dialog failed. An unhandled error would close the app.
+                SetStatus("Could not connect: " + ex.Message);
+            }
             return;
         }
 
@@ -1299,7 +1317,15 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot,
             RequestedTheme = RootGrid.RequestedTheme
         };
-        await dialog.ShowAsync();
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            // Another dialog is already open, for example. An unhandled error would close the app.
+            SetStatus("Could not show About: " + ex.Message);
+        }
     }
 
     private async void SharePointSearchButton_Click(object sender, RoutedEventArgs e) => await RunSharePointSearchAsync();

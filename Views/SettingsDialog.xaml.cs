@@ -50,10 +50,18 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
-        if (await PickCertificateAsync(_window) is { } path)
+        try
         {
-            CertificatePathBox.Text = path;
-            ErrorText.Text = string.Empty;
+            if (await PickCertificateAsync(_window) is { } path)
+            {
+                CertificatePathBox.Text = path;
+                ErrorText.Text = string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            // An unhandled error would close the app, so the picker's error is shown instead.
+            ErrorText.Text = "Could not open the file picker: " + ex.Message;
         }
     }
 
