@@ -8,6 +8,8 @@
     <RootNamespace>TenantLens.Tests</RootNamespace>
     <!-- Exact package versions are recorded in packages.lock.json, as in the app. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The Windows DNS lookup in Services uses generated interop code, as in the app. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!--

@@ -17,14 +17,14 @@ These work the same way on every tab:
 
 - **Sort:** click a column name to sort by it, A to Z. Click it again to sort Z to A. Results that arrive while a search is still running go straight to their sorted place.
 - **Resize:** drag the line between two column names to change a column's width.
-- **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has one extra column the table does not show: **Object ID** on Email search, **Group name** on Intune assignments and **URL** on SharePoint access. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
+- **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has one extra column the table does not show: **Object ID** on Email hunt, **Group name** on Intune assignments and **URL** on SharePoint access. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
 
 > [!WARNING]
 > Exported files can contain sensitive tenant data: names and email addresses, group memberships, Intune configuration, and the locations of files and who can open them. Tenant Lens keeps data on your PC, but an exported file is no longer under its control. Save exports only where other people cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
 - **Status line:** under the results, it shows how many results were found, or why the search failed.
-- **Warnings:** on Intune assignments and SharePoint access, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email search has no partial results: if a query fails, the status line shows the error.
+- **Warnings:** on Intune assignments, SharePoint access and Cleanup report, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email hunt has no partial results: if a query fails, the status line shows the error.
 
-## Email search
+## Email hunt
 
 Finds every user and group that uses an email address, as its primary address or as an alias. This is useful when an address is "already in use" and the admin centers do not say by whom.
 
@@ -196,3 +196,162 @@ When an item gives access in several ways, each one is on its own line. For a **
 - In a large tenant the search can take a long time, because every item's permissions must be read. Turning off **Include inherited items** makes the results shorter, not the search faster.
 - If a site, library, item or SharePoint group cannot be read, the warning bar lists it (up to 100 entries) with the error, and the rest of the results are still shown. A SharePoint group whose members are hidden from others cannot be read.
 - An item deleted while the search runs is skipped without a warning.
+
+## Cleanup report
+
+Lists users, devices and groups that may no longer be needed, so you can review them before removing them. The admin centers show this per object, or only in separate reports. This tab brings the four common checks together in one list.
+
+Tenant Lens only lists the candidates. It never disables or deletes anything: removing them is up to you, in the admin centers.
+
+### Options
+
+Each option can be turned on or off. All four are on by default, and each needs only its own permissions (see the [setup guide](entra-setup.md#4-add-the-permissions)).
+
+| Option | Listed when | Date used |
+| --- | --- | --- |
+| **Inactive users** | The user has not signed in for 90 days. A user who never signed in is listed once the account is more than 90 days old, so new accounts are not listed. | The latest of the last interactive, non-interactive and successful sign-in (`signInActivity`). Needs a Microsoft Entra ID P1 or P2 licence. |
+| **Inactive Entra devices** | The device has not signed in to Entra ID for 90 days. A device with no sign-in is listed once it was registered more than 90 days ago. | `approximateLastSignInDateTime`. Microsoft updates it at most about once every 14 days, so it can be up to two weeks behind. |
+| **Inactive Intune devices** | The device has not checked in with Intune for 90 days. A device that never checked in is listed once it was enrolled more than 90 days ago. | `lastSyncDateTime`. |
+| **Empty groups** | The group has no members. Owners do not count as members. This includes Microsoft 365 groups, security groups and distribution lists. | None: groups have no activity date. |
+
+### Results
+
+| Column | Meaning |
+| --- | --- |
+| Type | User, Guest, Entra device, Intune device or Group |
+| Name | The display name or device name |
+| Details | For users, the UPN. For devices, the operating system and version, and how an Entra device is joined (Entra joined, Hybrid joined or Entra registered) or which user an Intune device belongs to. For groups, the group type (Microsoft 365, Security, Mail-enabled security or Distribution list), and whether its membership is dynamic. "synced from on-premises" means the object comes from Active Directory and must be removed there. |
+| Last activity | The date of the last sign-in or check-in, or **Never**. **n/a** for groups, which have no activity date. |
+| Created | When the account was created, the device registered or enrolled, or the group created |
+| Reason | Why the object is listed: **No sign-in for 90 days** or **Never signed in** for users and Entra devices, **No check-in for 90 days** or **Never checked in** for Intune devices, and **No members** for groups |
+| Status | For users and Entra devices: **Enabled**, or **Disabled** when sign-in is blocked. For Intune devices: **Primary user assigned** or **No primary user**, such as a shared or kiosk device. **n/a** for groups, and where Microsoft Graph does not say. |
+| Object ID | The object's ID in Entra ID, or the device's ID in Intune, to find it in the admin center or in Graph |
+
+The same device often appears twice, once as an Entra device and once as an Intune device, because Entra ID and Intune each keep their own record of it.
+
+### Before you remove anything
+
+- **Check each candidate.** Emergency access (break-glass) accounts, service accounts and shared mailboxes may rarely or never sign in, and still be needed.
+- **Empty groups** may be used on purpose: as targets for Conditional Access or Intune assignments to be filled later, as distribution lists, or as dynamic groups whose rule currently matches nobody.
+- **Disable before you delete.** A disabled account or device can be enabled again if it turns out to be needed. A deleted user or Microsoft 365 group can be restored for 30 days.
+
+### Limits
+
+- The period is 90 days.
+- Dynamic distribution groups exist only in Exchange Online, not in Entra ID, so Microsoft Graph cannot list them and they are not checked.
+- The tab reads every user, device and group in the tenant, so in a large tenant the search can take a few minutes.
+- If an option cannot be read, for example sign-in dates without an Entra ID P1 licence, the warning bar names it with the error, and the other options are still listed.
+
+## Health check
+
+Checks settings and objects across the tenant and lists each check as **Pass**, **Issue** or **n/a**. Select **Run**; the status line shows how many checks have finished.
+
+- **Pass:** the setting or objects look right. Details says what was checked.
+- **Issue:** something needs attention. Details names what was found, with up to five examples.
+- **n/a:** the feature is not used (for example no Apple devices), the tenant lacks the licence, or the app registration lacks the permission. Details says which. Hover over a result to see the permission or role the check needs.
+
+Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#health-check-permissions)). The health check only reads; it never changes anything.
+
+### Checks
+
+| Area | Check | Issue when |
+| --- | --- | --- |
+| Connectors and expiring items | App secrets and certificates | A secret or certificate of an app registration expires within 60 days, or has expired |
+| | SAML signing certificates | The signing certificate of a SAML app expires within 60 days |
+| | Apple push certificate (APNs), enrollment tokens (ADE), VPP tokens | One expires within 60 days, or a VPP token is not valid |
+| | Entra Connect / Cloud Sync: last sync | The last directory sync was more than 3 hours ago |
+| | Entra Connect / Cloud Sync: object errors | Synced users have provisioning errors, such as duplicate attributes |
+| | Password hash sync | Directory sync is used, but password hash sync is off |
+| | Intune certificate connectors, Intune connector for Active Directory | A connector is not active, or was not seen for 2 days |
+| | Managed Google Play | It is connected, but the last app sync failed |
+| | Mobile Threat Defense connectors, device management partners | A connector or partner is unresponsive, rejected or terminated |
+| | Custom domains verified | A domain is not verified |
+| Identity | Global Administrators | Fewer than 2 or more than 4 are active. PIM-eligible ones are counted separately |
+| | Permanent privileged role assignments | More than 2 permanent assignments of privileged roles (needs PIM, so Entra ID P2) |
+| | Users without MFA, admins without MFA | A member user or an admin has not registered an MFA method |
+| | Users with only SMS or voice MFA | A user's only methods are text messages or phone calls |
+| | MFA required for all users | Neither security defaults nor an enabled Conditional Access policy requires MFA for all users and all apps |
+| | Legacy authentication blocked | Neither security defaults nor an enabled policy blocks Exchange ActiveSync and other legacy clients for all users |
+| | Conditional Access policies in report-only mode | A policy only reports, and is not enforced |
+| | Risky users, risky service principals | One is at risk and was not remediated or dismissed (Entra ID P2, Workload ID Premium) |
+| | Stale users, guests and devices | One had no activity for 90 days, by the same rules as the Cleanup report |
+| | Disabled accounts with licences | A disabled account still holds a licence |
+| | Disabled accounts with admin roles, admin accounts synced from on-premises | An admin role is held by a disabled account, or by an account synced from Active Directory |
+| | Guest invitations | Anyone, including guests, can invite guests |
+| | Microsoft 365 groups without owners | A Microsoft 365 group has no owner |
+| | Dynamic group processing | A dynamic group's rule processing is paused or failing |
+| | Group licensing errors | A group could not assign its licences to some members |
+| Applications and consent | Apps with high-privilege permissions | An app holds a Microsoft Graph permission that can change the directory, read or send all mail, or grant more rights: as an application permission, or as delegated consent for everyone |
+| | User consent to apps | Users can consent to any app for any permission |
+| | Admin consent workflow | Users cannot ask an admin to approve an app |
+| | App registrations without owners | An app registration has no owner |
+| | Apps from unverified publishers | An app from another organization (not Microsoft) has no verified publisher |
+| | App credentials added in the last 30 days | A secret or certificate was added to an app. Attackers do this to keep access, so check each was expected |
+| Intune and devices | Noncompliant devices | A device is noncompliant, in conflict or in error. Details also counts devices in grace period and not evaluated |
+| | Devices without a compliance policy | The tenant marks devices without a compliance policy as compliant |
+| | Devices not checked in for 30 days | A device did not check in with Intune for 30 days |
+| | BitLocker encryption, recovery keys stored in Entra ID | A Windows device is not encrypted, or is encrypted without its recovery key in Entra ID. Only key IDs are read, never the keys |
+| | Windows LAPS coverage | Windows LAPS is in use, but a Windows device has not backed up its password. Only device IDs are read, never the passwords |
+| | Windows 10 devices | A device still runs Windows 10, whose support ended in October 2025 |
+| | Duplicate devices | A serial number appears on more than one device |
+| | Autopilot failures in the last 30 days | An Autopilot deployment failed |
+| | Unassigned policies and profiles | A compliance policy or configuration profile is assigned to nobody |
+| Defender and security | Open incidents | A high or medium incident is open, or an open incident is unassigned. Details gives the counts and the age of the oldest |
+| | Windows devices not onboarded to Defender | A Windows device in Intune is not in Defender for Endpoint |
+| | Defender sensors with problems | A sensor has impaired communication or sends no data. Inactive devices are counted in Details |
+| | Exploited critical vulnerabilities | A critical vulnerability with a known exploit is on your devices (Defender Vulnerability Management) |
+| | Defender for Identity sensors | A sensor is not healthy |
+| | Microsoft Secure Score | The score is below 50%. Details shows the change over the last 30 days |
+| Email DNS records | SPF records | A domain has no SPF record, more than one, or one that allows every server (+all) |
+| | DMARC records | A domain has no DMARC record, or its policy is not quarantine or reject |
+| | DKIM records for Exchange Online | A mail domain is missing its selector1 or selector2 CNAME record |
+| SharePoint and OneDrive | Tenant sharing level | "Anyone" links, which work without signing in, are allowed |
+| Licensing and service | Unassigned licences | A paid product has unassigned licences |
+| | Subscriptions expiring or suspended | A subscription is in warning, suspended or locked out, or a trial ends within 30 days |
+| | Service health incidents | A Microsoft 365 service has an open incident |
+| | Message center actions due | A Message center post asks for action within 60 days |
+| | Security and technical contacts | The organization profile has no technical or security contact |
+
+The email DNS checks look up the tenant's own verified domains (not the onmicrosoft.com ones) through the PC's DNS resolver, like any other program. Unused domains are checked too: they also need SPF and DMARC records, so they cannot be used to spoof mail.
+
+### Not checked yet
+
+Exchange Online, Security & Compliance and Teams settings are planned but not built yet. For app-only use, Microsoft offers them only through PowerShell modules, whose underlying APIs are not documented. They include transport and inbox rules, forwarding, anti-spam and Safe Links policies, mailbox delegation, SMTP AUTH, the audit log setting, DLP, retention and Teams external access.
+
+Checks that need someone's judgement are not automated, such as whether the emergency access accounts are tested, or whether a backup restore was tested.
+
+## User checker
+
+Looks for problems around one person: their account, their sign-ins, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Health check tab. The **Source** column shows whether it is about the account or a device.
+
+| Source | Check | Issue when |
+| --- | --- | --- |
+| Account | Sign-in allowed | Sign-in is blocked |
+| | Licence assignment | A licence could not be assigned, with the reason, such as no licences left |
+| | Directory sync | The user has Active Directory sync errors, such as a duplicate UPN |
+| | MFA registration | No MFA method is registered, or only SMS or voice calls |
+| | User risk | The user is at risk in Identity Protection (Entra ID P2) |
+| | Failed sign-ins (last 7 days) | A sign-in failed. Details groups them by error code and reason. Prompts that are a normal step of a successful sign-in, such as the MFA prompt, are not counted |
+| | Blocked by Conditional Access (last 7 days) | A sign-in was blocked, with the policies that blocked it |
+| | Risky sign-ins (last 7 days) | A sign-in had medium or high risk, with its IP address and country |
+| | Failed directory changes (last 30 days) | A change to the user failed, such as a password reset |
+| | Failed or blocked mail (last 7 days) | Mail sent or received by the user failed, was quarantined, or was filtered as spam (message trace) |
+| | Open security incidents involving the user | An open Defender XDR incident has alerts about the user: their account, their mailbox or mail sent to them. This includes Defender for Office 365 (for example phishing, or a user restricted from sending), Defender for Identity, Entra ID Protection and Purview DLP alerts |
+| | eDiscovery holds | The mailbox is in an active Purview eDiscovery hold, so its content cannot be permanently deleted. Not an error, but shown so it is not missed |
+| Each Intune device | Compliance | The device is not compliant, with the failing policies and settings |
+| | Configuration profiles | A profile has an error or conflict on the device |
+| | App installs | An app failed to install on the device |
+| | Check-in and encryption | The device did not check in for 7 days, or a Windows or macOS disk is not encrypted |
+| | Defender antivirus (Windows) | Real-time protection is off, signatures are out of date, a scan is overdue, a restart is needed, or malware was found and not removed |
+| | Defender for Endpoint (Windows) | The device is not onboarded, is isolated from the network, has app execution restricted, has a sensor problem, a medium or high risk score, a high exposure level, or was not seen for 7 days |
+| | Critical vulnerabilities (Windows) | A critical vulnerability with a known exploit is on the device |
+| | Defender alerts (Windows) | The device has open alerts in Defender for Endpoint |
+| | Failed sign-ins from this device (last 7 days) | A sign-in of the user from this device failed |
+
+Sign-in logs need a Microsoft Entra ID P1 licence; without it, those checks show n/a. Check **Only issues** to hide the checks that passed or are n/a; the Health check tab has the same option.
+
+### Not checked
+
+- **Event logs and diagnostic logs on the devices.** Reading them needs either Intune's "Collect diagnostics", which is a device action, or a Defender advanced hunting query, which is sent as a POST request. Both are outside Tenant Lens's read-only rule. The checks above use what Intune and Defender already report about each device.
+- **Devices that are only registered in Entra ID** and not managed by Intune.
+- **Litigation hold, retention holds and a block on sending set in Exchange.** They are only available through Exchange Online PowerShell. A user restricted from sending because of spam is reported through the incidents check, as Defender raises an alert for it.

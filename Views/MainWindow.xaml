@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:media="using:Microsoft.UI.Xaml.Media"
+    xmlns:controls="using:TenantLens.Controls"
     Title="Tenant Lens">
 
     <Window.SystemBackdrop>
@@ -10,6 +11,10 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid">
+        <Grid.Resources>
+            <!-- Shared by the Health check and User checker tables. -->
+            <controls:ResultIconConverter x:Key="ResultIcon" />
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -62,17 +67,20 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="4">
                     <TextBlock Text="Tenant Lens" FontFamily="Segoe UI Variable Display" FontSize="28" FontWeight="SemiBold" />
-                    <TextBlock Text="Look up an email address, the Intune assignments of a group, or the SharePoint files and folders a person can access in a Microsoft 365 tenant." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Read-only insights into your Microsoft 365 tenant." FontFamily="Segoe UI Variable Text" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
 
             <SelectorBar x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
-                <SelectorBarItem x:Name="EmailTab" Text="Email search" IsSelected="True" />
+                <SelectorBarItem x:Name="EmailTab" Text="Email hunt" IsSelected="True" />
                 <SelectorBarItem x:Name="IntuneTab" Text="Intune assignments" />
                 <SelectorBarItem x:Name="SharePointTab" Text="SharePoint access" />
+                <SelectorBarItem x:Name="CleanupTab" Text="Cleanup report" />
+                <SelectorBarItem x:Name="HealthTab" Text="Health check" />
+                <SelectorBarItem x:Name="UserCheckTab" Text="User checker" />
             </SelectorBar>
 
-            <!-- Email search tab -->
+            <!-- Email hunt tab -->
             <Grid x:Name="EmailPanel" Grid.Row="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -363,6 +371,318 @@
                     <!-- Hidden while idle, so the message lines up with the table. -->
                     <ProgressRing x:Name="SharePointProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind SharePointProgress.IsActive, Mode=OneWay}" />
                     <TextBlock x:Name="SharePointStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Grid>
+            <!-- Cleanup report tab -->
+            <Grid x:Name="CleanupPanel" Grid.Row="2" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- No search text here: the first row describes the tab, the second holds the options. The Health check tab has the same layout. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Users and devices inactive for 90 days, and empty groups. Read-only." VerticalAlignment="Center" FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button x:Name="CleanupSearchButton" Grid.Column="1" Content="Search" Click="CleanupSearchButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24" Height="32" VerticalAlignment="Center">
+                        <CheckBox x:Name="InactiveUsersBox" Content="Inactive users" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Users without a sign-in in the last 90 days. Users who never signed in are listed once their account is older than 90 days." />
+                        <CheckBox x:Name="EntraDevicesBox" Content="Inactive Entra devices" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Devices in Entra ID without a sign-in in the last 90 days." />
+                        <CheckBox x:Name="IntuneDevicesBox" Content="Inactive Intune devices" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Devices in Intune that have not checked in for the last 90 days." />
+                        <CheckBox x:Name="EmptyGroupsBox" Content="Empty groups" IsChecked="True" MinWidth="0" MinHeight="32" VerticalAlignment="Center" ToolTipService.ToolTip="Entra ID groups without members." />
+                    </StackPanel>
+                    <Button x:Name="CleanupExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="CleanupExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <StackPanel Grid.Row="1">
+                    <InfoBar x:Name="CleanupWarning" Severity="Warning" IsOpen="False" Margin="0,12,0,0" Visibility="{x:Bind CleanupWarning.IsOpen, Mode=OneWay}">
+                        <InfoBar.Content>
+                            <ScrollViewer MaxHeight="100" Margin="0,0,0,12">
+                                <TextBlock x:Name="CleanupWarningText" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                        </InfoBar.Content>
+                    </InfoBar>
+                </StackPanel>
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="CleanupTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="CleanupTable" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="CleanupHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="270" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="CleanupResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="170" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="270" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Type}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Details}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding LastActivity}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Created}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="5" Text="{Binding Reason}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="6" Text="{Binding Status}" Style="{StaticResource ResultCellStyle}" />
+                                        <TextBlock Grid.Column="7" Text="{Binding ObjectId}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="CleanupEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="CleanupEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="CleanupEmptyDetail" Text="Choose what to look for and select Search to list users, devices and groups that may no longer be needed." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="CleanupProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind CleanupProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="CleanupStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Grid>
+            <!-- Health check tab -->
+            <Grid x:Name="HealthPanel" Grid.Row="2" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- The same layout as the Cleanup report tab: a one-line description, then the options. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Tenant-wide checks, each marked Pass, Issue or n/a. Read-only." VerticalAlignment="Center" FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button x:Name="HealthRunButton" Grid.Column="1" Content="Run" Click="HealthRunButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <!-- Nine areas do not fit in a row of checkboxes, so they open from a button, as in other Windows apps. -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24" Height="32" VerticalAlignment="Center">
+                    <DropDownButton x:Name="HealthAreasButton" Height="32" Padding="11,0" VerticalAlignment="Center" ToolTipService.ToolTip="Choose which areas to check">
+                        <DropDownButton.Flyout>
+                            <Flyout x:Name="HealthAreasFlyout" Placement="BottomEdgeAlignedLeft" Opening="HealthAreasFlyout_Opening">
+                                <StackPanel x:Name="HealthAreasPanel" MinWidth="260" />
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                    <CheckBox x:Name="HealthOnlyIssuesBox" Content="Only issues" MinWidth="0" MinHeight="32" VerticalAlignment="Center" Click="HealthOnlyIssuesBox_Click" ToolTipService.ToolTip="Hide the checks that passed or are n/a" />
+                    </StackPanel>
+                    <Button x:Name="HealthExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="HealthExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="HealthTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="HealthTable" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="HealthHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="190" />
+                                    <ColumnDefinition Width="260" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="HealthResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190" />
+                                            <ColumnDefinition Width="260" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Area}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Check}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <!-- An icon in the theme's status colours, like an InfoBar, next to the word, so colour is not the only sign. -->
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=Pass}" />
+                                            <FontIcon Glyph="&#xEA39;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=Issue}" />
+                                            <FontIcon Glyph="&#xE738;" FontSize="14" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=n/a}" />
+                                            <TextBlock Text="{Binding Result}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Details}" ToolTipService.ToolTip="{Binding Needs}" Style="{StaticResource ResultCellStyle}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="HealthEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="HealthEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="HealthEmptyDetail" Text="Select Run to check the tenant. Checks whose permission is not granted show n/a and name the permission they need." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="HealthProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind HealthProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="HealthStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Grid>
+            <!-- User checker tab -->
+            <Grid x:Name="UserCheckPanel" Grid.Row="2" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- The same layout as the Email hunt tab: the person to check, then the export button. -->
+                <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="32" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="UserCheckBox" MaxLength="300" PlaceholderText="person's email, UPN or object ID, e.g. jane.doe@contoso.com" KeyDown="UserCheckBox_KeyDown" FontSize="14" />
+                    <Button x:Name="UserCheckButton" Grid.Column="1" Content="Check" Click="UserCheckButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="20,8" FontSize="14" Width="150" />
+                    <CheckBox Grid.Row="1" x:Name="UserCheckOnlyIssuesBox" Content="Only issues" MinWidth="0" MinHeight="32" VerticalAlignment="Center" Click="UserCheckOnlyIssuesBox_Click" ToolTipService.ToolTip="Hide the checks that passed or are n/a" />
+                    <Button x:Name="UserCheckExportButton" Grid.Row="1" Grid.Column="1" Height="32" Padding="11,0" VerticalAlignment="Center" Click="UserCheckExportButton_Click" IsEnabled="False" Width="150" ToolTipService.ToolTip="Save the results as an Excel file">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                            <TextBlock Text="Export to Excel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                    <!-- Scrolls sideways when the window is narrower than the table needs; header and rows move together. -->
+                    <ScrollViewer x:Name="UserCheckTableScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="UserCheckTable" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Margin="12,0" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Grid x:Name="UserCheckHeader" ColumnSpacing="12" Margin="16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="190" />
+                                    <ColumnDefinition Width="260" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </Border>
+
+                        <ListView x:Name="UserCheckResultsList" Grid.Row="1" Margin="12,4,12,12" SelectionMode="Single" ItemContainerTransitions="{x:Null}" ItemContainerStyle="{StaticResource ResultItemStyle}" Visibility="Collapsed">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190" />
+                                            <ColumnDefinition Width="260" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Area}" Style="{StaticResource ResultCellStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Check}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=Pass}" />
+                                            <FontIcon Glyph="&#xEA39;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=Issue}" />
+                                            <FontIcon Glyph="&#xE738;" FontSize="14" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{Binding Result, Converter={StaticResource ResultIcon}, ConverterParameter=n/a}" />
+                                            <TextBlock Text="{Binding Result}" Style="{StaticResource ResultCellStyle}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Details}" ToolTipService.ToolTip="{Binding Needs}" Style="{StaticResource ResultCellStyle}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                    </Grid>
+                    </ScrollViewer>
+                    <!-- Outside the scrolling area, so it stays centered in the visible part. -->
+                        <StackPanel x:Name="UserCheckEmptyPanel" Margin="16,40,16,0" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock x:Name="UserCheckEmptyTitle" Text="No results yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="UserCheckEmptyDetail" Text="Enter a person to check their account, sign-ins and devices for problems." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="3" MinHeight="20" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Hidden while idle, so the message lines up with the table. -->
+                    <ProgressRing x:Name="UserCheckProgress" Width="16" Height="16" Margin="0,0,8,0" IsActive="False" Visibility="{x:Bind UserCheckProgress.IsActive, Mode=OneWay}" />
+                    <TextBlock x:Name="UserCheckStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
             </Grid>
         </Grid>

@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace TenantLens.Services;
+
+/// <summary>Shared by the health check and the user checker: running one check, and reading API answers.</summary>
+internal static class CheckHelpers
+{
+    /// <summary>
+    /// Runs one check. A missing permission or licence, a feature that is not set up, or an unexpected answer gives n/a
+    /// with the reason, so one check can never stop the others.
+    /// </summary>
+    public static async Task<HealthOutcome> RunCheckAsync(Func<Task<HealthOutcome>> run, string needs, CancellationToken ct)
+    {
+        try
+        {
+            return await run();
+        }
+        catch (HttpRequestException ex) when (!ct.IsCancellationRequested
+            && ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            && ex.Message.Contains("service principal for App ID", StringComparison.OrdinalIgnoreCase))
+        {
+            // Some Microsoft APIs, such as message trace, work only after a service principal for one of Microsoft's
+            // apps is created in the tenant; the permission alone is not enough.
+            return HealthOutcome.NotApplicable($"Not set up in this tenant: an admin must first create the service principal for the Microsoft app this check uses. See the setup guide. ({ex.Message})");
+        }
+        catch (HttpRequestException ex) when (!ct.IsCancellationRequested && ex.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            return HealthOutcome.NotApplicable("Not checked: Microsoft asked Tenant Lens to slow down (throttling) and was still busy after a minute of retries. Run the check again in a few minutes.");
+        }
+        catch (HttpRequestException ex) when (!ct.IsCancellationRequested
+            && ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return HealthOutcome.NotApplicable($"Not checked: the app registration needs {needs}, or the tenant lacks the licence. ({ex.Message})");
+        }
+        catch (HttpRequestException ex) when (!ct.IsCancellationRequested && ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return HealthOutcome.NotApplicable("Not configured in this tenant.");
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && ex is HttpRequestException or JsonException or TaskCanceledException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            // An unexpected answer must not hide the other checks; it is shown so it can be looked into.
+            return HealthOutcome.NotApplicable("Could not be checked: " + ex.Message);
+        }
+    }
+
+    /// <summary>Calls a read that may fail because a licence or feature is missing; such a failure gives null.</summary>
+    public static async Task<T?> Optional<T>(Func<Task<T>> read) where T : class
+    {
+        try
+        {
+            return await read();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public static string? Text(JsonElement item, string name) => GraphReader.GetString(item, name);
+
+    public static JsonElement? Child(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
+
+    public static bool Flag(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    public static long Number(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt64() : 0;
+
+    public static List<string> Strings(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!).ToList()
+            : new List<string>();
+
+    public static List<JsonElement> Array(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().ToList()
+            : new List<JsonElement>();
+
+    public static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A date from the API, or null when it is missing or a placeholder for "never".</summary>
+    public static DateTimeOffset? Date(JsonElement item, string name) =>
+        Text(item, name) is { } text
+        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+        && date.Year > 1601
+            ? date
+            : null;
+
+    public static string Day(DateTimeOffset date) => date.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>Up to five names, then how many more, so a long list stays readable.</summary>
+    public static string Names(IEnumerable<string> names)
+    {
+        var list = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return list.Count <= 5 ? string.Join(", ", list) : string.Join(", ", list.Take(5)) + $" and {list.Count - 5:N0} more";
+    }
+
+    public static string Count(int count, string singular, string? plural = null) =>
+        $"{count:N0} {(count == 1 ? singular : plural ?? singular + "s")}";
+}

@@ -31,6 +31,15 @@ public sealed partial class MainWindow : Window
     private readonly SortableResults<SearchResultItem> _results;
     private readonly SortableResults<IntuneAssignmentItem> _intuneResults;
     private readonly SortableResults<SharePointAccessItem> _sharePointResults;
+    private readonly SortableResults<CleanupItem> _cleanupResults;
+    private readonly SortableResults<HealthCheckItem> _healthResults;
+    private readonly SortableResults<HealthCheckItem> _userCheckResults;
+
+    // The full results; the tables show all of them, or only the issues when "Only issues" is checked.
+    private List<HealthCheckItem> _healthItems = new();
+    private List<HealthCheckItem> _userCheckItems = new();
+    private readonly List<CheckBox> _healthAreaBoxes = new();
+    private readonly CheckBox _healthAllAreasBox = new() { Content = "All areas" };
     private readonly AppConfig _config = AppConfig.Load();
     private readonly AppOnlyAuthService _appAuth = new();
     private CancellationTokenSource? _sharePointScan;
@@ -59,6 +68,17 @@ public sealed partial class MainWindow : Window
         _results.EnableHorizontalScroll(EmailTableScroll, EmailTable);
         _intuneResults.EnableHorizontalScroll(IntuneTableScroll, IntuneTable);
         _sharePointResults.EnableHorizontalScroll(SharePointTableScroll, SharePointTable);
+        _cleanupResults = new(CleanupHeader, CleanupResultsList, header,
+            ("Type", r => r.Type), ("Name", r => r.Name), ("Details", r => r.Details), ("Last activity", r => r.LastActivity),
+            ("Created", r => r.Created), ("Reason", r => r.Reason), ("Status", r => r.Status), ("Object ID", r => r.ObjectId));
+        _cleanupResults.EnableHorizontalScroll(CleanupTableScroll, CleanupTable);
+        _healthResults = new(HealthHeader, HealthResultsList, header,
+            ("Area", r => r.Area), ("Check", r => r.Check), ("Result", r => r.Result), ("Details", r => r.Details));
+        _healthResults.EnableHorizontalScroll(HealthTableScroll, HealthTable);
+        BuildHealthAreas();
+        _userCheckResults = new(UserCheckHeader, UserCheckResultsList, header,
+            ("Source", r => r.Area), ("Check", r => r.Check), ("Result", r => r.Result), ("Details", r => r.Details));
+        _userCheckResults.EnableHorizontalScroll(UserCheckTableScroll, UserCheckTable);
         TitleLogo.Source = new BitmapImage(new Uri(AssetPath("Logo.png")));
         UpdateEmptyState();
         ConfigureWindow();
@@ -622,13 +642,22 @@ public sealed partial class MainWindow : Window
     }
 
     private async void EmailExportButton_Click(object sender, RoutedEventArgs e) =>
-        await ExportAsync(_results, "Email search", StatusText, ("Object ID", r => r.ObjectId));
+        await ExportAsync(_results, "Email hunt", StatusText, ("Object ID", r => r.ObjectId));
 
     private async void IntuneExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_intuneResults, "Intune assignments", IntuneStatusText, ("Group name", r => r.GroupName));
 
     private async void SharePointExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_sharePointResults, "SharePoint access", SharePointStatusText, ("URL", r => r.Url));
+
+    private async void UserCheckExportButton_Click(object sender, RoutedEventArgs e) =>
+        await ExportAsync(_userCheckResults, "User checker", UserCheckStatusText, ("Needs", r => r.Needs));
+
+    private async void HealthExportButton_Click(object sender, RoutedEventArgs e) =>
+        await ExportAsync(_healthResults, "Health check", HealthStatusText, ("Needs", r => r.Needs));
+
+    private async void CleanupExportButton_Click(object sender, RoutedEventArgs e) =>
+        await ExportAsync(_cleanupResults, "Cleanup report", CleanupStatusText);
 
     /// <summary>Saves the results, in their current order, to an Excel file the user chooses.</summary>
     private async Task ExportAsync<T>(SortableResults<T> results, string name, TextBlock status, params (string Title, Func<T, string> Value)[] extra)
@@ -681,6 +710,9 @@ public sealed partial class MainWindow : Window
         EmailPanel.Visibility = sender.SelectedItem == EmailTab ? Visibility.Visible : Visibility.Collapsed;
         IntunePanel.Visibility = sender.SelectedItem == IntuneTab ? Visibility.Visible : Visibility.Collapsed;
         SharePointPanel.Visibility = sender.SelectedItem == SharePointTab ? Visibility.Visible : Visibility.Collapsed;
+        CleanupPanel.Visibility = sender.SelectedItem == CleanupTab ? Visibility.Visible : Visibility.Collapsed;
+        HealthPanel.Visibility = sender.SelectedItem == HealthTab ? Visibility.Visible : Visibility.Collapsed;
+        UserCheckPanel.Visibility = sender.SelectedItem == UserCheckTab ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void IntuneSearchButton_Click(object sender, RoutedEventArgs e) => await RunIntuneSearchAsync();
@@ -789,6 +821,282 @@ public sealed partial class MainWindow : Window
         IntuneEmptyPanel.Visibility = _intuneResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         IntuneResultsList.Visibility = _intuneResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         IntuneExportButton.IsEnabled = _intuneResults.Count > 0;
+    }
+
+    private async void CleanupSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CleanupSearchButton.IsEnabled)
+        {
+            return;
+        }
+
+        var options = new CleanupOptions(
+            InactiveUsersBox.IsChecked == true, EntraDevicesBox.IsChecked == true,
+            IntuneDevicesBox.IsChecked == true, EmptyGroupsBox.IsChecked == true);
+        if (!(options.InactiveUsers || options.EntraDevices || options.IntuneDevices || options.EmptyGroups))
+        {
+            CleanupStatusText.Text = "Choose at least one thing to look for.";
+            return;
+        }
+
+        if (!await EnsureConnectedAsync(CleanupStatusText))
+        {
+            return;
+        }
+
+        _cleanupResults.Clear();
+        CleanupWarning.IsOpen = false;
+        UpdateCleanupEmptyState("Searching...", "Reading users, devices and groups. In a large tenant this can take a few minutes.");
+        CleanupSearchButton.IsEnabled = false;
+        CleanupProgress.IsActive = true;
+        CleanupStatusText.Text = "Searching...";
+        try
+        {
+            var service = new CleanupService(GraphTokenAsync);
+            ShowCleanupResult(await service.SearchAsync(options, DateTimeOffset.UtcNow, CancellationToken.None));
+        }
+        catch (Exception ex)
+        {
+            CleanupStatusText.Text = "Search failed: " + ex.Message;
+            UpdateCleanupEmptyState("Search failed", "See the message below.");
+        }
+        finally
+        {
+            CleanupProgress.IsActive = false;
+            CleanupSearchButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowCleanupResult(CleanupResult result)
+    {
+        foreach (var item in result.Items)
+        {
+            _cleanupResults.Add(item);
+        }
+
+        // "3 users, 1 Entra device": product names keep their capital letter.
+        var counts = result.Items.GroupBy(i => i.Type).Select(g =>
+            $"{g.Count():N0} {(g.Key is "User" or "Guest" or "Group" ? g.Key.ToLowerInvariant() : g.Key)}{(g.Count() == 1 ? string.Empty : "s")}");
+        CleanupStatusText.Text = result.Items.Count == 0
+            ? string.Empty
+            : $"Found {result.Items.Count:N0} cleanup candidate(s): {string.Join(", ", counts)}. Check each one before removing it.";
+        UpdateCleanupEmptyState("Nothing to clean up", result.Failures.Count == 0
+            ? "No inactive users or devices, and no empty groups, were found."
+            : "Some areas could not be read, so candidates may exist there.");
+
+        if (result.Failures.Count > 0)
+        {
+            CleanupWarning.Title = $"Results may be incomplete: {result.Failures.Count} area(s) could not be read";
+            CleanupWarningText.Text = string.Join(Environment.NewLine, result.Failures);
+            CleanupWarning.IsOpen = true;
+        }
+    }
+
+    private void UpdateCleanupEmptyState(string title, string detail)
+    {
+        CleanupEmptyTitle.Text = title;
+        CleanupEmptyDetail.Text = detail;
+        CleanupEmptyPanel.Visibility = _cleanupResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CleanupResultsList.Visibility = _cleanupResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CleanupExportButton.IsEnabled = _cleanupResults.Count > 0;
+    }
+
+    /// <summary>One checkbox per health check area, made from the service's list so the two always match.</summary>
+    private void BuildHealthAreas()
+    {
+        _healthAllAreasBox.Click += (_, _) =>
+        {
+            var on = _healthAllAreasBox.IsChecked == true;
+            foreach (var box in _healthAreaBoxes)
+            {
+                box.IsChecked = on;
+            }
+            UpdateHealthAreas();
+        };
+        HealthAreasPanel.Children.Add(_healthAllAreasBox);
+
+        foreach (var area in HealthCheckService.Areas)
+        {
+            var box = new CheckBox { Content = area, IsChecked = true, Margin = new Thickness(24, 0, 0, 0) };
+            box.Click += (_, _) => UpdateHealthAreas();
+            _healthAreaBoxes.Add(box);
+            HealthAreasPanel.Children.Add(box);
+        }
+
+        UpdateHealthAreas();
+    }
+
+    private List<string> ChosenHealthAreas() =>
+        _healthAreaBoxes.Where(b => b.IsChecked == true).Select(b => (string)b.Content).ToList();
+
+    private void UpdateHealthAreas()
+    {
+        var chosen = ChosenHealthAreas().Count;
+        // Partly checked when some areas are chosen, as in File Explorer's "select all".
+        _healthAllAreasBox.IsChecked = chosen == _healthAreaBoxes.Count ? true : chosen == 0 ? false : null;
+        HealthAreasButton.Content = chosen == _healthAreaBoxes.Count ? "All areas" : $"{chosen} of {_healthAreaBoxes.Count} areas";
+    }
+
+    private void HealthAreasFlyout_Opening(object sender, object e) => MenuTheme.Apply(HealthAreasFlyout, RootGrid);
+
+    private async void HealthRunButton_Click(object sender, RoutedEventArgs e)
+    {
+        var areas = ChosenHealthAreas();
+        if (areas.Count == 0)
+        {
+            HealthStatusText.Text = "Choose at least one area to check.";
+            return;
+        }
+        if (!HealthRunButton.IsEnabled || !await EnsureConnectedAsync(HealthStatusText))
+        {
+            return;
+        }
+
+        _healthResults.Clear();
+        _healthItems = new();
+        UpdateHealthEmptyState("Checking...", "Reading settings across the tenant. In a large tenant this can take a few minutes.");
+        HealthRunButton.IsEnabled = false;
+        HealthProgress.IsActive = true;
+        try
+        {
+            var service = new HealthCheckService(_appAuth.GetTokenAsync);
+            var total = service.CheckCount(areas);
+            HealthStatusText.Text = $"Checked 0 of {total}...";
+            var progress = new Progress<int>(done => HealthStatusText.Text = $"Checked {done} of {total}...");
+            var results = await service.RunAsync(DateTimeOffset.UtcNow, progress, CancellationToken.None, areas);
+            _healthItems = results;
+            ShowResults(_healthResults, _healthItems, HealthOnlyIssuesBox);
+
+            int Of(string result) => results.Count(r => r.Result == result);
+            HealthStatusText.Text = $"{Of("Pass")} passed, {Of("Issue")} with issues, {Of("n/a")} n/a. Hover over a result to see the permission it needs.";
+            UpdateHealthEmptyState("No issues", "Every check passed or is n/a. Clear \"Only issues\" to see them.");
+        }
+        catch (Exception ex)
+        {
+            HealthStatusText.Text = "Health check failed: " + ex.Message;
+            UpdateHealthEmptyState("Health check failed", "See the message below.");
+        }
+        finally
+        {
+            HealthProgress.IsActive = false;
+            HealthRunButton.IsEnabled = true;
+        }
+    }
+
+    private void UpdateHealthEmptyState(string title, string detail)
+    {
+        HealthEmptyTitle.Text = title;
+        HealthEmptyDetail.Text = detail;
+        HealthEmptyPanel.Visibility = _healthResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HealthResultsList.Visibility = _healthResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        HealthExportButton.IsEnabled = _healthResults.Count > 0;
+    }
+
+    private async void UserCheckButton_Click(object sender, RoutedEventArgs e) => await RunUserCheckAsync();
+
+    private async void UserCheckBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            await RunUserCheckAsync();
+        }
+    }
+
+    private async Task RunUserCheckAsync()
+    {
+        if (!UserCheckButton.IsEnabled)
+        {
+            return;
+        }
+
+        var person = UserCheckBox.Text = InputText.Clean(UserCheckBox.Text);
+        if (person.Length == 0)
+        {
+            UserCheckStatusText.Text = "Enter a person's email address, UPN or object ID.";
+            return;
+        }
+        if (!InputText.IsAddress(person) && !InputText.IsObjectId(person, out _))
+        {
+            UserCheckStatusText.Text = "Enter a valid email address, UPN or object ID, such as jane.doe@contoso.com.";
+            return;
+        }
+        if (!await EnsureConnectedAsync(UserCheckStatusText))
+        {
+            return;
+        }
+
+        _userCheckResults.Clear();
+        _userCheckItems = new();
+        UpdateUserCheckEmptyState("Checking...", "Reading the account, its sign-ins and its devices.");
+        UserCheckButton.IsEnabled = false;
+        UserCheckProgress.IsActive = true;
+        UserCheckStatusText.Text = "Finding the person...";
+        try
+        {
+            var progress = new Progress<(int Done, int Total)>(p => UserCheckStatusText.Text = $"Checked {p.Done} of {p.Total}...");
+            var result = await new UserCheckService(_appAuth.GetTokenAsync).CheckAsync(person, DateTimeOffset.UtcNow, progress, CancellationToken.None);
+            if (result.UserName is null)
+            {
+                UserCheckStatusText.Text = $"No user found with '{person}' as UPN, email address or object ID.";
+                UpdateUserCheckEmptyState("Person not found", "Check the address. Use the UPN if the email address is not found.");
+                return;
+            }
+
+            _userCheckItems = result.Items;
+            ShowResults(_userCheckResults, _userCheckItems, UserCheckOnlyIssuesBox);
+
+            var issues = result.Items.Count(i => i.Result == "Issue");
+            var devices = result.Items.Select(i => i.Area).Where(a => a is not "Account" and not "Devices").Distinct().Count();
+            UserCheckStatusText.Text = $"{result.UserName}: {issues} issue(s) found across the account and {devices} device(s). Hover over a result to see the permission it needs.";
+            UpdateUserCheckEmptyState("No issues", "Every check passed or is n/a. Clear \"Only issues\" to see them.");
+        }
+        catch (Exception ex)
+        {
+            UserCheckStatusText.Text = "Check failed: " + ex.Message;
+            UpdateUserCheckEmptyState("Check failed", "See the message below.");
+        }
+        finally
+        {
+            UserCheckProgress.IsActive = false;
+            UserCheckButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Shows all results, or only the issues when the box is checked; sorting is kept by the table.</summary>
+    private static void ShowResults(SortableResults<HealthCheckItem> table, List<HealthCheckItem> items, CheckBox onlyIssues)
+    {
+        table.Clear();
+        foreach (var item in items.Where(i => onlyIssues.IsChecked != true || i.Result == "Issue"))
+        {
+            table.Add(item);
+        }
+    }
+
+    private void HealthOnlyIssuesBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_healthItems.Count > 0)
+        {
+            ShowResults(_healthResults, _healthItems, HealthOnlyIssuesBox);
+            UpdateHealthEmptyState("No issues", "Every check passed or is n/a. Clear \"Only issues\" to see them.");
+        }
+    }
+
+    private void UserCheckOnlyIssuesBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_userCheckItems.Count > 0)
+        {
+            ShowResults(_userCheckResults, _userCheckItems, UserCheckOnlyIssuesBox);
+            UpdateUserCheckEmptyState("No issues", "Every check passed or is n/a. Clear \"Only issues\" to see them.");
+        }
+    }
+
+    private void UpdateUserCheckEmptyState(string title, string detail)
+    {
+        UserCheckEmptyTitle.Text = title;
+        UserCheckEmptyDetail.Text = detail;
+        UserCheckEmptyPanel.Visibility = _userCheckResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UserCheckResultsList.Visibility = _userCheckResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UserCheckExportButton.IsEnabled = _userCheckResults.Count > 0;
     }
 
     private async void AboutButton_Click(object sender, RoutedEventArgs e)

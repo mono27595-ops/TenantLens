@@ -20,9 +20,12 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 
 | Tab | What it does |
 | --- | --- |
-| **Email search** | Finds the users and groups that use an email address as a primary address or alias. |
+| **Email hunt** | Finds the users and groups that use an email address as a primary address or alias. |
 | **Intune assignments** | Lists the Intune items assigned directly to a group, given the group's name or object ID. |
 | **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
+| **Cleanup report** | Lists users and devices with no activity for 90 days, and empty groups, so you can review them before removing them. It never deletes anything. |
+| **Health check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. |
+| **User checker** | Checks one person's account, sign-ins and Intune devices, and lists the problems found. |
 
 See [Features](docs/features.md) for how each tab searches and what its results mean.
 
