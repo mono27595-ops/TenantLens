@@ -38,7 +38,10 @@ internal static class CheckHelpers
         catch (HttpRequestException ex) when (!ct.IsCancellationRequested
             && ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            return HealthOutcome.NotApplicable($"Not checked: the app registration needs {needs}, or the tenant lacks the licence. ({ex.Message})");
+            // Microsoft answers 403 both for a missing permission and a missing licence; its message tells them apart.
+            return IsLicence(ex.Message)
+                ? HealthOutcome.NotApplicable("Not licensed: the tenant does not have the licence this check needs. If it does not use that product, turn it off in Settings.")
+                : HealthOutcome.NotApplicable($"Missing permission: {needs}. Add it to the app registration, grant admin consent, then reconnect.");
         }
         catch (HttpRequestException ex) when (!ct.IsCancellationRequested && ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -51,6 +54,9 @@ internal static class CheckHelpers
             return HealthOutcome.NotApplicable("Could not be checked: " + ex.Message);
         }
     }
+
+    private static bool IsLicence(string message) =>
+        new[] { "licen", "SKU", "premium", "AadPremium" }.Any(word => message.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Calls a read that may fail because a licence or feature is missing; such a failure gives null.</summary>
     public static async Task<T?> Optional<T>(Func<Task<T>> read) where T : class

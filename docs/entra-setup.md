@@ -64,6 +64,8 @@ In the app registration, go to **Certificates & secrets > Certificates > Upload 
 
 ## 4. Add the permissions
 
+Tenant Lens lists the permissions for the products your tenant uses when it first starts, and again when you change the products in Settings. That list is the shortest one for your tenant; the tables below list every permission and why it is needed.
+
 1. Go to **API permissions > Add a permission** and add these as **Application permissions** for the tabs you will use:
 
    | API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report |

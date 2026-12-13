@@ -34,7 +34,9 @@ TenantLens/
 | --- | --- |
 | `SortableResults.cs` | Result table whose column headers sort it; new rows go straight to their sorted place. |
 | `ColumnResizeHandle.cs` | The handle between two column headers that changes a column's width. |
-| `MenuTheme.cs` | Gives menus the theme of the element they open from. |
+| `MenuTheme.cs` | Gives menus and flyouts the theme of the element they open from. |
+| `ProductPicker.cs` | The product checkboxes shown at the first start and in Settings. |
+| `ResultIconConverter.cs` | Shows the Pass, Issue or n/a icon in the Health check and User checker tables. |
 
 ## Models
 
@@ -57,6 +59,7 @@ TenantLens/
 | `CleanupService.cs` | Cleanup report: lists inactive users and devices, and empty groups. |
 | `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, and SharePoint, licensing and service. |
 | `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. |
+| `Products.cs` | The products the tenant uses, and the least-privileged permissions each needs. |
 | `CheckHelpers.cs` | Shared by the health check and user checker: running one check, and reading API answers. |
 | `DnsLookup.cs` | Looks up SPF, DMARC and DKIM records through the Windows DNS resolver. |
 | `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for the Intune assignments, Cleanup report and Health check tabs: follows next pages on Graph only, retries throttled requests. |

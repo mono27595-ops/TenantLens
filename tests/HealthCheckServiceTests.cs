@@ -118,6 +118,8 @@ public class HealthCheckServiceTests
 
         public FakeGraph Graph { get; } = new();
 
+        public IReadOnlyCollection<string>? UsedProducts { get; init; }
+
         public async Task<Dictionary<string, HealthCheckItem>> RunAsync(IProgress<int>? progress = null, IReadOnlyCollection<string>? areas = null)
         {
             foreach (var (part, json) in Answers)
@@ -126,7 +128,7 @@ public class HealthCheckServiceTests
             }
             Graph.Get("https://", Empty);
 
-            var service = new HealthCheckService((resource, _) => Task.FromResult("token:" + resource), Graph.Client(), Dns);
+            var service = new HealthCheckService((resource, _) => Task.FromResult("token:" + resource), Graph.Client(), Dns) { UsedProducts = UsedProducts };
             return (await service.RunAsync(Now, progress, CancellationToken.None, areas)).ToDictionary(i => i.Check);
         }
     }
@@ -293,7 +295,8 @@ public class HealthCheckServiceTests
     public async Task A_missing_permission_or_licence_makes_a_check_not_applicable_and_names_what_it_needs()
     {
         var tenant = new Tenant();
-        tenant.Graph.On(r => r.Url.Contains("riskyUsers", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "Tenant is not licensed"));
+        tenant.Graph.On(r => r.Url.Contains("riskyUsers", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "Insufficient privileges to complete the operation."));
+        tenant.Graph.On(r => r.Url.Contains("riskyServicePrincipals", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "Tenant is not licensed"));
         tenant.Graph.On(r => r.Url.Contains("applePushNotificationCertificate", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.NotFound, "Not found"));
         tenant.Graph.On(r => r.Url.Contains("subscribedSkus", StringComparison.Ordinal), _ => FakeGraph.Json("not json"));
         tenant.Graph.On(r => r.Url.Contains("userRegistrationDetails", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "premium license"));
@@ -302,12 +305,51 @@ public class HealthCheckServiceTests
 
         var risky = results["Risky users"];
         Assert.Equal("n/a", risky.Result);
-        Assert.Contains("IdentityRiskyUser.Read.All", risky.Details, StringComparison.Ordinal);
-        Assert.Contains("Tenant is not licensed", risky.Details, StringComparison.Ordinal);
+        Assert.StartsWith("Missing permission: IdentityRiskyUser.Read.All", risky.Details, StringComparison.Ordinal);
+        // Microsoft's own error text is not shown, only what to do.
+        Assert.DoesNotContain("Insufficient privileges", risky.Details, StringComparison.Ordinal);
+        Assert.StartsWith("Not licensed", results["Risky service principals"].Details, StringComparison.Ordinal);
         Assert.Equal("Not configured in this tenant.", results["Apple push certificate (APNs)"].Details);
         Assert.StartsWith("Could not be checked", results["Unassigned licences"].Details, StringComparison.Ordinal);
         Assert.Equal("n/a", results["Admins without MFA"].Result);
         Assert.Equal("Pass", results["Global Administrators"].Result);
+    }
+
+    [Fact]
+    public async Task Checks_for_products_the_tenant_does_not_use_are_skipped_and_not_read()
+    {
+        var tenant = new Tenant { UsedProducts = new List<string>() };
+
+        var results = await tenant.RunAsync();
+
+        Assert.DoesNotContain("Noncompliant devices", results.Keys);
+        Assert.DoesNotContain("Risky users", results.Keys);
+        Assert.DoesNotContain("SPF records", results.Keys);
+        Assert.DoesNotContain("Tenant sharing level", results.Keys);
+        Assert.DoesNotContain("Windows devices not onboarded to Defender", results.Keys);
+        Assert.Contains("Global Administrators", results.Keys);
+        Assert.Contains("App secrets and certificates", results.Keys);
+        Assert.DoesNotContain(tenant.Graph.Requests, r => r.Url.Contains("managedDevices", StringComparison.Ordinal)
+            || r.Url.Contains("riskyUsers", StringComparison.Ordinal) || r.Url.Contains("securitycenter", StringComparison.Ordinal)
+            || r.Url.Contains("admin/sharepoint", StringComparison.Ordinal));
+        // Stale users need sign-in data (Entra ID P1), so the stale check reads no sign-in activity either.
+        Assert.DoesNotContain(tenant.Graph.Requests, r => r.Url.Contains("signInActivity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Areas_without_checks_for_the_products_are_not_offered_and_every_product_bound_check_exists()
+    {
+        var service = new HealthCheckService((_, _) => Task.FromResult(""), new HttpClient(), new FakeDns());
+
+        var areas = service.AreasFor(new List<string>());
+
+        Assert.DoesNotContain("Intune and devices", areas);
+        Assert.DoesNotContain("Email DNS records", areas);
+        Assert.Contains("Identity", areas);
+        Assert.Equal(HealthCheckService.Areas, service.AreasFor(null));
+        // Every check named in the product table must be a real check, or a renamed check would lose its product.
+        var names = service.CheckNames.ToList();
+        Assert.All(HealthCheckService.ProductBoundChecks, name => Assert.Contains(name, names));
     }
 
     [Fact]

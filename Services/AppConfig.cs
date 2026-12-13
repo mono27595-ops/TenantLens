@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -18,6 +20,12 @@ public sealed class AppConfig
 
     /// <summary>The app's colors: "System" (the default, matching Windows), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
+
+    /// <summary>
+    /// The products the tenant uses (see <see cref="Services.Products"/>), or null until the admin has chosen them,
+    /// so the app asks at start.
+    /// </summary>
+    public List<string>? Products { get; set; }
 
     /// <summary>True when there was no settings file yet, so the app has not been started on this PC before.</summary>
     public bool IsFirstRun { get; private init; }
@@ -44,7 +52,10 @@ public sealed class AppConfig
                     TenantId = (string?)json[nameof(TenantId)],
                     ClientId = (string?)json[nameof(ClientId)],
                     CertificatePath = (string?)json[nameof(CertificatePath)],
-                    Theme = (string?)json[nameof(Theme)] is ("Light" or "Dark") and var theme ? theme : "System"
+                    Theme = (string?)json[nameof(Theme)] is ("Light" or "Dark") and var theme ? theme : "System",
+                    Products = json[nameof(Products)] is JsonArray products
+                        ? Services.Products.Known(products.Select(p => p?.GetValueKind() == JsonValueKind.String ? (string?)p : null).OfType<string>())
+                        : null
                 };
 
                 // Earlier versions saved the certificate password. Rewrite the file without it.
@@ -76,7 +87,8 @@ public sealed class AppConfig
                 [nameof(TenantId)] = TenantId,
                 [nameof(ClientId)] = ClientId,
                 [nameof(CertificatePath)] = CertificatePath,
-                [nameof(Theme)] = Theme
+                [nameof(Theme)] = Theme,
+                [nameof(Products)] = Products is null ? null : new JsonArray(Products.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray())
             };
             File.WriteAllText(filePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }

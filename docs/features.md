@@ -11,6 +11,14 @@ Every tab only reads. Tenant Lens sends nothing but GET requests to Microsoft Gr
 - Values that cannot be a valid address, name or ID are rejected before anything is sent to the tenant.
 - Press **Enter** in a search box to search.
 
+## Products
+
+At the first start, Tenant Lens asks which Microsoft products the tenant uses: Entra ID P1 and P2, Workload ID Premium, Entra Connect or Cloud Sync, Intune, SharePoint and OneDrive, Exchange Online, Defender for Endpoint, Defender XDR incidents, Defender for Identity and Purview eDiscovery. Microsoft Entra ID is always included.
+
+- Tabs, Cleanup report options, Health check areas and checks for products you do not choose are hidden and never run. For example, without Intune the Intune assignments tab and every device check are hidden; without SharePoint and OneDrive, the SharePoint access tab is.
+- After you choose, Tenant Lens lists the permissions the app registration needs for those products, and can copy the list. It asks only for the least-privileged permissions: `Directory.Read.All` is listed only when you choose SharePoint and OneDrive, because the SharePoint access tab needs it; otherwise narrower directory permissions are listed instead.
+- Change the products in **Settings**. Tenant Lens then shows the updated list of permissions.
+
 ## Working with results
 
 These work the same way on every tab:
@@ -248,7 +256,7 @@ Checks settings and objects across the tenant and lists each check as **Pass**, 
 
 - **Pass:** the setting or objects look right. Details says what was checked.
 - **Issue:** something needs attention. Details names what was found, with up to five examples.
-- **n/a:** the feature is not used (for example no Apple devices), the tenant lacks the licence, or the app registration lacks the permission. Details says which. Hover over a result to see the permission or role the check needs.
+- **n/a:** the feature is not used (for example no Apple devices), or the check cannot run. Details says why: **Missing permission:** names the permission to add to the app registration, **Not licensed:** means the tenant lacks the licence (turn the product off in Settings), and **Not set up in this tenant** names a one-time setup step. Hover over a result to see the permission the check needs.
 
 Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#health-check-permissions)). The health check only reads; it never changes anything.
 

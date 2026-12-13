@@ -62,7 +62,23 @@ public sealed class AppConfigTests : IDisposable
 
         var json = JsonNode.Parse(File.ReadAllText(_file))!.AsObject();
 
-        Assert.Equal(new[] { "TenantId", "ClientId", "CertificatePath", "Theme" }, json.Select(p => p.Key));
+        Assert.Equal(new[] { "TenantId", "ClientId", "CertificatePath", "Theme", "Products" }, json.Select(p => p.Key));
+    }
+
+    [Fact]
+    public void Products_are_saved_and_only_known_ones_are_loaded()
+    {
+        Assert.Null(AppConfig.Load(_file).Products);
+
+        new AppConfig { Products = new() { Products.Intune, "Not a product" } }.Save(_file);
+        Assert.Equal(new[] { Products.Intune }, AppConfig.Load(_file).Products);
+
+        new AppConfig { Products = new() }.Save(_file);
+        Assert.Empty(AppConfig.Load(_file).Products!);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        File.WriteAllText(_file, """{"Products":[42,"Microsoft Intune",null]}""");
+        Assert.Equal(new[] { Products.Intune }, AppConfig.Load(_file).Products);
     }
 
     [Theory]

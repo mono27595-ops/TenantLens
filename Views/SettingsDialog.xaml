@@ -26,6 +26,9 @@
                 <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="Browse_Click" />
                 <Button Grid.Column="2" Content="Clear" VerticalAlignment="Bottom" Click="Clear_Click" />
             </Grid>
+            <TextBlock Text="Products" FontWeight="SemiBold" Margin="0,12,0,0" />
+            <!-- Filled in code from the list of products, the same list the first start shows. -->
+            <ContentPresenter x:Name="ProductsHost" />
             <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,12,0,0" />
             <ComboBox x:Name="ThemeBox" Header="Theme" MinWidth="200">
                 <ComboBoxItem Content="Match system" Tag="System" />

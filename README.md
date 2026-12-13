@@ -60,7 +60,7 @@ See the [Secure Entra ID setup](docs/entra-setup.md) for configuration steps and
 
 ## Run
 
-1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide.
+1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide, and Tenant Lens asks which Microsoft products your tenant uses. It then hides the tabs and checks for products you do not use, and lists exactly the permissions the app registration needs. You can change the products later in Settings.
 2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
 3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate.
 4. Run a search. [Features](docs/features.md) describes each tab, its results and its limits.

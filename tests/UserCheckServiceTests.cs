@@ -52,6 +52,8 @@ public class UserCheckServiceTests
 
         public FakeGraph Graph { get; } = new();
 
+        public IReadOnlyCollection<string>? UsedProducts { get; init; }
+
         public async Task<UserCheckResult> CheckAsync(string user = Jane, IProgress<(int Done, int Total)>? progress = null)
         {
             foreach (var (part, json) in Answers)
@@ -59,7 +61,7 @@ public class UserCheckServiceTests
                 Graph.Get(part, json);
             }
             Graph.Get("https://", Empty);
-            var service = new UserCheckService((resource, _) => Task.FromResult("token:" + resource), Graph.Client());
+            var service = new UserCheckService((resource, _) => Task.FromResult("token:" + resource), Graph.Client()) { UsedProducts = UsedProducts };
             return await service.CheckAsync(user, Now, progress, CancellationToken.None);
         }
     }
@@ -181,7 +183,7 @@ public class UserCheckServiceTests
         Assert.Equal("n/a", items["Devices|Intune devices"].Result);
         Assert.Contains("no devices", items["Devices|Intune devices"].Details, StringComparison.Ordinal);
         Assert.Equal("n/a", items["Account|Failed sign-ins (last 7 days)"].Result);
-        Assert.Contains("AuditLog.Read.All", items["Account|Failed sign-ins (last 7 days)"].Details, StringComparison.Ordinal);
+        Assert.StartsWith("Not licensed", items["Account|Failed sign-ins (last 7 days)"].Details, StringComparison.Ordinal);
         // A user who was never risky is not in the risky users list.
         Assert.Equal("Pass", items["Account|User risk"].Result);
     }
@@ -232,6 +234,26 @@ public class UserCheckServiceTests
         Assert.Contains("400 An error has occurred", compliance, StringComparison.Ordinal);
         Assert.DoesNotContain("Operation ID", compliance, StringComparison.Ordinal);
         Assert.DoesNotContain("_version", compliance, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Checks_for_products_the_tenant_does_not_use_are_skipped()
+    {
+        var entraOnly = new Tenant { UsedProducts = new List<string>() };
+
+        var result = await entraOnly.CheckAsync();
+
+        Assert.Equal(new[] { "Account" }, result.Items.Select(i => i.Area).Distinct());
+        Assert.Equal(new[] { "Sign-in allowed", "Licence assignment", "Failed directory changes (last 30 days)" }, result.Items.Select(i => i.Check));
+        Assert.DoesNotContain(entraOnly.Graph.Requests, r => r.Url.Contains("managedDevices", StringComparison.Ordinal)
+            || r.Url.Contains("signIns", StringComparison.Ordinal) || r.Url.Contains("messageTraces", StringComparison.Ordinal));
+
+        var intuneOnly = new Tenant { UsedProducts = new List<string> { Products.Intune } };
+        var devices = (await intuneOnly.CheckAsync()).Items.Where(i => i.Area == "LAPTOP-1").Select(i => i.Check).ToList();
+        Assert.Contains("Defender antivirus", devices);
+        Assert.DoesNotContain("Defender for Endpoint", devices);
+        Assert.DoesNotContain("Defender alerts", devices);
+        Assert.DoesNotContain(devices, d => d.StartsWith("Failed sign-ins", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -12,9 +12,9 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 ## Structure
 - Root: `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, build files
 - `Views/`: `MainWindow` (all tabs) and `SettingsDialog`; namespace `TenantLens.Views`
-- `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`; one class per file
+- `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`, `ProductPicker`, `ResultIconConverter`; one class per file
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`, `CleanupItem`, `HealthCheckItem`)
-- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `HealthCheckService` (one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
+- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `HealthCheckService` (one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: features, project principles, project structure, Entra setup guide and README images
 - `tests/`: xUnit tests (`TenantLens.Tests.csproj`); `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
 - `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
@@ -57,13 +57,13 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Features cover what the Microsoft admin centers make hard or impossible; users are experienced tenant admins
 - Read-only: only GET requests to Graph, SharePoint, and the Defender for Endpoint API (a `$batch` POST may hold only GETs), only `*.Read*` permissions, never `Write`. The health check also reads public DNS records of the tenant domains
 - When there are several ways to do something, use the most secure: certificate or delegated auth, never client secrets
-- Least privilege: a feature adds only the permissions it needs, and `docs/entra-setup.md` lists each one and why
+- Least privilege: a feature adds only the permissions it needs, and `docs/entra-setup.md` lists each one and why. A check that needs a product is listed in that product's table (`HealthCheckService.Products.cs`, `UserCheckService.Requires`), and its permission goes in `Products.PermissionsFor`
 - Tenant-side setup steps go in `docs/entra-setup.md`, always describing the most secure option
 - Tenant data stays on the user's machine and is never sent to third-party services
 - Runs on Windows 10 1809 (build 17763) and later: keep `TargetPlatformMinVersion` at `10.0.17763.0`
 
 ## Security constraints
-- Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme)
+- Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme, products)
 - `error.log` must contain only the error and stack location, never search results or credentials
 - Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care
 

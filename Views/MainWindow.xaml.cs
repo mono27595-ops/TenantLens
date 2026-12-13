@@ -84,9 +84,34 @@ public sealed partial class MainWindow : Window
         ConfigureWindow();
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
         ApplyTheme();
-        if (_config.IsFirstRun)
+        if (_config.IsFirstRun || _config.Products is null)
         {
-            RootGrid.Loaded += ShowWelcome;
+            RootGrid.Loaded += OnFirstLoaded;
+        }
+    }
+
+    /// <summary>
+    /// The first start welcomes the user; then, until products are chosen (also after an update from a version without
+    /// them), it asks which products the tenant uses and lists the permissions they need.
+    /// </summary>
+    private async void OnFirstLoaded(object sender, RoutedEventArgs e)
+    {
+        RootGrid.Loaded -= OnFirstLoaded;
+        try
+        {
+            var openSettings = _config.IsFirstRun && await ShowWelcomeAsync();
+            if (_config.Products is null)
+            {
+                await ChooseProductsAsync();
+            }
+            if (openSettings)
+            {
+                await ShowSettingsAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "The start-up questions could not be shown: " + ex.Message;
         }
     }
 
@@ -94,54 +119,167 @@ public sealed partial class MainWindow : Window
     /// On the first start, points to the setup guide: the app cannot connect until the tenant has an app
     /// registration with a certificate. Saving the settings file afterwards keeps it from showing again.
     /// </summary>
-    private async void ShowWelcome(object sender, RoutedEventArgs e)
+    /// <summary>Shows the welcome message; true when the user chose to open Settings.</summary>
+    private async Task<bool> ShowWelcomeAsync()
     {
-        RootGrid.Loaded -= ShowWelcome;
-        try
+        var panel = new StackPanel { Spacing = 8, MaxWidth = 460 };
+        panel.Children.Add(new TextBlock
         {
-            var panel = new StackPanel { Spacing = 8, MaxWidth = 460 };
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Before Tenant Lens can connect, your tenant needs an app registration in Entra ID with a "
-                    + "certificate and read-only application permissions. The setup guide shows each step and "
-                    + "which permissions each tab needs.",
-                TextWrapping = TextWrapping.Wrap
-            });
-            panel.Children.Add(new HyperlinkButton
-            {
-                Content = "Open the setup guide",
-                NavigateUri = new Uri(SetupGuideUrl),
-                Padding = new Thickness(0),
-                Margin = new Thickness(0, 4, 0, 4)
-            });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "When the app registration is ready, enter its IDs and the certificate file in Settings. "
-                    + "The guide is also linked in About.",
-                TextWrapping = TextWrapping.Wrap
-            });
+            Text = "Before Tenant Lens can connect, your tenant needs an app registration in Entra ID with a "
+                + "certificate and read-only application permissions. The setup guide shows each step and "
+                + "which permissions each tab needs.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        panel.Children.Add(new HyperlinkButton
+        {
+            Content = "Open the setup guide",
+            NavigateUri = new Uri(SetupGuideUrl),
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 4, 0, 4)
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "When the app registration is ready, enter its IDs and the certificate file in Settings. "
+                + "The guide is also linked in About.",
+            TextWrapping = TextWrapping.Wrap
+        });
 
-            var dialog = new ContentDialog
-            {
-                Title = "Welcome to Tenant Lens",
-                Content = panel,
-                PrimaryButtonText = "Open Settings",
-                CloseButtonText = "Later",
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = Content.XamlRoot,
-                RequestedTheme = RootGrid.RequestedTheme
-            };
-            var result = await dialog.ShowAsync();
-            _config.Save();
-            if (result == ContentDialogResult.Primary)
-            {
-                await ShowSettingsAsync();
-            }
-        }
-        catch (Exception ex)
+        var dialog = new ContentDialog
         {
-            StatusText.Text = "The welcome message could not be shown: " + ex.Message;
+            Title = "Welcome to Tenant Lens",
+            Content = panel,
+            PrimaryButtonText = "Open Settings",
+            CloseButtonText = "Later",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        var result = await dialog.ShowAsync();
+        _config.Save();
+        return result == ContentDialogResult.Primary;
+    }
+
+    /// <summary>Asks which products the tenant uses, saves the answer, and shows the permissions they need.</summary>
+    private async Task ChooseProductsAsync()
+    {
+        var picker = new ProductPicker(_config.Products);
+        var dialog = new ContentDialog
+        {
+            Title = "Which products does your tenant use?",
+            Content = new ScrollViewer { Content = picker.Panel, MaxHeight = 480, Padding = new Thickness(0, 0, 12, 0) },
+            PrimaryButtonText = "Continue",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        await dialog.ShowAsync();
+        _config.Products = picker.Selected;
+        _config.Save();
+        ApplyProducts();
+        await ShowPermissionsAsync();
+    }
+
+    /// <summary>Lists the permissions the chosen products need, with a button that copies the list.</summary>
+    private async Task ShowPermissionsAsync()
+    {
+        var products = _config.Products ?? new List<string>();
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 680 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Add these as application permissions to the app registration, then grant admin consent. They are all read-only.",
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        // One card per API under its heading, like the result tables; each permission is a row: the name, then why.
+        var list = new StackPanel { Spacing = 24 };
+        foreach (var api in Products.PermissionsFor(products).GroupBy(p => p.Api))
+        {
+            var section = new StackPanel { Spacing = 8 };
+            section.Children.Add(new TextBlock { Text = $"{api.Key} ({api.Count()})", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            var rows = new StackPanel { Spacing = 10 };
+            section.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardStyle"], Child = rows });
+            foreach (var permission in api)
+            {
+                var row = new Grid { ColumnSpacing = 16 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.Children.Add(new TextBlock
+                {
+                    Text = permission.Name,
+                    FontSize = 13,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    IsTextSelectionEnabled = true,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                var reason = new TextBlock
+                {
+                    Text = permission.Reason,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
+                };
+                Grid.SetColumn(reason, 1);
+                row.Children.Add(reason);
+                rows.Children.Add(row);
+            }
+            list.Children.Add(section);
         }
+        panel.Children.Add(new ScrollViewer { MaxHeight = 400, Content = list, Padding = new Thickness(0, 0, 12, 0) });
+        if (products.Contains(Products.Exchange))
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Exchange Online: message trace also needs a one-time step in the tenant. See \"Message trace\" in the setup guide.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
+            });
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = $"Permissions to grant ({Products.PermissionsFor(products).Count})",
+            Content = panel,
+            PrimaryButtonText = "Copy list",
+            CloseButtonText = "Done",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        // Wider than a standard dialog, so permission names fit on one line.
+        dialog.Resources["ContentDialogMaxWidth"] = 760.0;
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            // Copies and stays open, so the user can still read the list.
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetText(Products.PermissionsText(products));
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+            dialog.PrimaryButtonText = "Copied";
+            args.Cancel = true;
+        };
+        await dialog.ShowAsync();
+    }
+
+    /// <summary>Hides the tabs, options and health check areas of products the tenant does not use.</summary>
+    private void ApplyProducts()
+    {
+        var used = _config.Products;
+        bool Uses(string product) => used is null || used.Contains(product);
+
+        IntuneTab.Visibility = Uses(Products.Intune) ? Visibility.Visible : Visibility.Collapsed;
+        SharePointTab.Visibility = Uses(Products.SharePoint) ? Visibility.Visible : Visibility.Collapsed;
+        if (Tabs.SelectedItem is SelectorBarItem { Visibility: Visibility.Collapsed })
+        {
+            Tabs.SelectedItem = EmailTab;
+        }
+
+        // Inactive users need sign-in dates (Entra ID P1); Intune devices need Intune.
+        InactiveUsersBox.Visibility = Uses(Products.EntraP1) ? Visibility.Visible : Visibility.Collapsed;
+        InactiveUsersBox.IsChecked = InactiveUsersBox.IsChecked == true && Uses(Products.EntraP1);
+        IntuneDevicesBox.Visibility = Uses(Products.Intune) ? Visibility.Visible : Visibility.Collapsed;
+        IntuneDevicesBox.IsChecked = IntuneDevicesBox.IsChecked == true && Uses(Products.Intune);
+
+        RebuildHealthAreas();
     }
 
     private IntPtr WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -597,6 +735,11 @@ public sealed partial class MainWindow : Window
         }
 
         ApplyTheme();
+        if (dialog.ProductsChanged)
+        {
+            ApplyProducts();
+            await ShowPermissionsAsync();
+        }
         if (dialog.ConnectionChanged && _appAuth.IsConnected)
         {
             // The connection was made with the old tenant, app or certificate.
@@ -913,9 +1056,16 @@ public sealed partial class MainWindow : Window
             }
             UpdateHealthAreas();
         };
-        HealthAreasPanel.Children.Add(_healthAllAreasBox);
+        ApplyProducts();
+    }
 
-        foreach (var area in HealthCheckService.Areas)
+    /// <summary>The area options, only for areas that have checks for the products the tenant uses.</summary>
+    private void RebuildHealthAreas()
+    {
+        HealthAreasPanel.Children.Clear();
+        _healthAreaBoxes.Clear();
+        HealthAreasPanel.Children.Add(_healthAllAreasBox);
+        foreach (var area in NewHealthService().AreasFor(_config.Products))
         {
             var box = new CheckBox { Content = area, IsChecked = true, Margin = new Thickness(24, 0, 0, 0) };
             box.Click += (_, _) => UpdateHealthAreas();
@@ -925,6 +1075,8 @@ public sealed partial class MainWindow : Window
 
         UpdateHealthAreas();
     }
+
+    private HealthCheckService NewHealthService() => new(_appAuth.GetTokenAsync) { UsedProducts = _config.Products };
 
     private List<string> ChosenHealthAreas() =>
         _healthAreaBoxes.Where(b => b.IsChecked == true).Select(b => (string)b.Content).ToList();
@@ -959,7 +1111,7 @@ public sealed partial class MainWindow : Window
         HealthProgress.IsActive = true;
         try
         {
-            var service = new HealthCheckService(_appAuth.GetTokenAsync);
+            var service = NewHealthService();
             var total = service.CheckCount(areas);
             HealthStatusText.Text = $"Checked 0 of {total}...";
             var progress = new Progress<int>(done => HealthStatusText.Text = $"Checked {done} of {total}...");
@@ -1034,7 +1186,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var progress = new Progress<(int Done, int Total)>(p => UserCheckStatusText.Text = $"Checked {p.Done} of {p.Total}...");
-            var result = await new UserCheckService(_appAuth.GetTokenAsync).CheckAsync(person, DateTimeOffset.UtcNow, progress, CancellationToken.None);
+            var result = await new UserCheckService(_appAuth.GetTokenAsync) { UsedProducts = _config.Products }.CheckAsync(person, DateTimeOffset.UtcNow, progress, CancellationToken.None);
             if (result.UserName is null)
             {
                 UserCheckStatusText.Text = $"No user found with '{person}' as UPN, email address or object ID.";

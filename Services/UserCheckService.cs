@@ -58,6 +58,28 @@ public sealed partial class UserCheckService
 
     private sealed record Check(string Source, string Name, string Needs, Func<Task<HealthOutcome>> Run);
 
+    /// <summary>Checks that need a product, by the start of their name. Checks not listed need only Entra ID.</summary>
+    private static readonly (string Name, string Product)[] Requires =
+    {
+        ("Directory sync", Products.EntraConnect),
+        ("MFA registration", Products.EntraP1),
+        ("User risk", Products.EntraP2),
+        ("Failed sign-ins", Products.EntraP1),
+        ("Blocked by Conditional Access", Products.EntraP1),
+        ("Risky sign-ins", Products.EntraP2),
+        ("Failed or blocked mail", Products.Exchange),
+        ("Open security incidents", Products.DefenderXdr),
+        ("eDiscovery holds", Products.Purview),
+    };
+
+    /// <summary>The products the tenant uses; checks for other products are skipped. Null runs every check.</summary>
+    public IReadOnlyCollection<string>? UsedProducts { get; init; }
+
+    private bool Uses(string product) => UsedProducts is null || UsedProducts.Contains(product);
+
+    private bool Available(Check check) =>
+        Requires.Where(r => check.Name.StartsWith(r.Name, StringComparison.Ordinal)).All(r => Uses(r.Product));
+
     /// <param name="done">Reports how many checks have finished, and how many there are.</param>
     public async Task<UserCheckResult> CheckAsync(string userText, DateTimeOffset now, IProgress<(int Done, int Total)>? done, CancellationToken ct)
     {
@@ -78,9 +100,15 @@ public sealed partial class UserCheckService
         _machines = new Lazy<Task<List<JsonElement>>>(() => _defender.GetAllAsync(DefenderApi + "machines", _ct));
 
         var checks = UserChecks(user, id).Concat(SecurityChecks(user, id)).ToList();
-        var devices = await Optional(() => _graph.GetAllAsync(Graph + $"users/{id}/managedDevices?$select=id,deviceName,operatingSystem,complianceState,"
+
+        // The devices come from Intune, so without it there are no device checks.
+        var devices = !Uses(Products.Intune) ? new List<JsonElement>() : await Optional(() => _graph.GetAllAsync(Graph + $"users/{id}/managedDevices?$select=id,deviceName,operatingSystem,complianceState,"
             + "lastSyncDateTime,isEncrypted,azureADDeviceId", _ct));
-        if (devices is { Count: > 0 })
+        if (!Uses(Products.Intune))
+        {
+            // Nothing to add: the device checks need Intune.
+        }
+        else if (devices is { Count: > 0 })
         {
             foreach (var device in devices)
             {
@@ -94,6 +122,7 @@ public sealed partial class UserCheckService
                 : HealthOutcome.NotApplicable("Intune lists no devices for this user."))));
         }
 
+        checks = checks.Where(Available).ToList();
         var finished = 0;
         foreach (var check in checks)
         {
@@ -328,25 +357,28 @@ public sealed partial class UserCheckService
                     : HealthOutcome.Issue(char.ToUpperInvariant(problems[0][0]) + string.Join("; ", problems)[1..] + ".");
             });
 
-            foreach (var check in DefenderDeviceChecks(name, entraId))
+            if (Uses(Products.DefenderEndpoint))
             {
-                yield return check;
-            }
-
-            yield return new Check(name, "Defender alerts", "Defender for Endpoint: Machine.Read.All, Alert.Read.All", async () =>
-            {
-                if (await MachineAsync(entraId) is not { } machine || Text(machine, "id") is not { } machineId)
+                foreach (var check in DefenderDeviceChecks(name, entraId))
                 {
-                    return HealthOutcome.NotApplicable("The device is not onboarded to Defender for Endpoint.");
+                    yield return check;
                 }
 
-                var open = (await _defender.GetAllAsync(DefenderApi + $"machines/{Uri.EscapeDataString(machineId)}/alerts", _ct))
-                    .Where(a => Text(a, "status") is "New" or "InProgress")
-                    .Select(a => $"{Text(a, "title")} ({Text(a, "severity")})").ToList();
-                return open.Count == 0
-                    ? HealthOutcome.Pass("No open Defender alerts.")
-                    : HealthOutcome.Issue($"{Count(open.Count, "open alert")}: {Names(open)}.");
-            });
+                yield return new Check(name, "Defender alerts", "Defender for Endpoint: Machine.Read.All, Alert.Read.All", async () =>
+                {
+                    if (await MachineAsync(entraId) is not { } machine || Text(machine, "id") is not { } machineId)
+                    {
+                        return HealthOutcome.NotApplicable("The device is not onboarded to Defender for Endpoint.");
+                    }
+
+                    var open = (await _defender.GetAllAsync(DefenderApi + $"machines/{Uri.EscapeDataString(machineId)}/alerts", _ct))
+                        .Where(a => Text(a, "status") is "New" or "InProgress")
+                        .Select(a => $"{Text(a, "title")} ({Text(a, "severity")})").ToList();
+                    return open.Count == 0
+                        ? HealthOutcome.Pass("No open Defender alerts.")
+                        : HealthOutcome.Issue($"{Count(open.Count, "open alert")}: {Names(open)}.");
+                });
+            }
         }
 
         yield return new Check(name, $"Failed sign-ins from this device (last {SignInDays} days)", "AuditLog.Read.All (Entra ID P1)", async () =>

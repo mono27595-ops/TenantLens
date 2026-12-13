@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using TenantLens.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using TenantLens.Services;
@@ -13,6 +14,7 @@ public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly AppConfig _config;
     private readonly IntPtr _window;
+    private readonly ProductPicker _products;
 
     public SettingsDialog(AppConfig config, IntPtr window, XamlRoot root)
     {
@@ -26,10 +28,15 @@ public sealed partial class SettingsDialog : ContentDialog
         CertificatePathBox.Text = config.CertificatePath ?? string.Empty;
         ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == config.Theme)
             ?? ThemeBox.Items[0];
+        _products = new ProductPicker(config.Products);
+        ProductsHost.Content = _products.Panel;
     }
 
     /// <summary>True when Save changed the Tenant ID, Client ID or certificate, so an open connection no longer matches.</summary>
     public bool ConnectionChanged { get; private set; }
+
+    /// <summary>True when Save changed the products, so the tabs and the permissions needed change too.</summary>
+    public bool ProductsChanged { get; private set; }
 
     /// <summary>Lets the user choose a .pfx file. Returns its path, or null if they cancelled.</summary>
     public static async System.Threading.Tasks.Task<string?> PickCertificateAsync(IntPtr window)
@@ -85,6 +92,9 @@ public sealed partial class SettingsDialog : ContentDialog
         _config.ClientId = client;
         _config.CertificatePath = newPath;
         _config.Theme = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
+        var products = _products.Selected;
+        ProductsChanged = _config.Products is null || !products.OrderBy(p => p).SequenceEqual(_config.Products.OrderBy(p => p));
+        _config.Products = products;
         _config.Save();
     }
 }

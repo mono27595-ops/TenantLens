@@ -195,10 +195,13 @@ public sealed partial class HealthCheckService
                 + Names(risky.Select(r => $"{Text(r, nameField) ?? "?"} ({Text(r, "riskLevel") ?? "?"})")) + ".");
     }
 
+    private bool Uses(string product) => UsedProducts is null || UsedProducts.Contains(product);
+
     private async Task<HealthOutcome> StaleAsync(string area, params string[] types)
     {
         _stale ??= new Lazy<Task<CleanupResult>>(() =>
-            new CleanupService(() => _token(AppOnlyAuthService.GraphResource, _ct), _http).SearchAsync(new CleanupOptions(true, true, true, false), _now, _ct));
+            new CleanupService(() => _token(AppOnlyAuthService.GraphResource, _ct), _http).SearchAsync(
+                new CleanupOptions(Uses(Products.EntraP1), true, Uses(Products.Intune), false), _now, _ct));
         var result = await _stale.Value;
         if (result.Failures.FirstOrDefault(f => f.Contains(area, StringComparison.OrdinalIgnoreCase)) is { } failure)
         {

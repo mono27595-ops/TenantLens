@@ -83,6 +83,9 @@ public sealed partial class HealthCheckService
     };
 
     /// <summary>The number of checks in the areas, or in all areas when null, for progress.</summary>
+    /// <summary>The products the tenant uses; checks for other products are skipped. Null runs every check.</summary>
+    public IReadOnlyCollection<string>? UsedProducts { get; init; }
+
     public int CheckCount(IReadOnlyCollection<string>? areas = null) => Checks(areas).Count;
 
     /// <param name="now">The current time; expiry and inactivity are measured from it.</param>
@@ -127,7 +130,7 @@ public sealed partial class HealthCheckService
     private Task<HealthOutcome> RunOneAsync(Check check) => RunCheckAsync(check.Run, check.Needs, _ct);
 
     private List<Check> Checks(IReadOnlyCollection<string>? areas = null) =>
-        AllChecks().Where(c => areas is null || areas.Contains(c.Area)).ToList();
+        AllChecks().Where(c => (areas is null || areas.Contains(c.Area)) && Available(c, UsedProducts)).ToList();
 
     private List<Check> AllChecks()
     {
