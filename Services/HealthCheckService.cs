@@ -162,6 +162,7 @@ public sealed partial class HealthCheckService
         var checks = new List<Check>();
         checks.AddRange(ConnectorChecks());
         checks.AddRange(IdentityChecks());
+        checks.AddRange(PolicyChecks());
         checks.AddRange(ApplicationChecks());
         checks.AddRange(IntuneChecks());
         checks.AddRange(DefenderChecks());

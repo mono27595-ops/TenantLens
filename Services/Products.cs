@@ -136,6 +136,7 @@ public static class Products
         if (used.Contains(Exchange))
         {
             Add(Graph, "ExchangeMessageTrace.Read.All", "Message trace of a user: User checker. Needs a one-time setup step in the tenant.");
+            Add(Graph, "MailboxSettings.Read", "Inbox rules of a user: User checker. Reads rules and settings, not mail.");
             Add(Graph, "ThreatSubmission.Read.All", "Emails users reported as phishing or junk: User requests.");
         }
         if (used.Contains(DefenderXdr))

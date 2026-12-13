@@ -32,8 +32,10 @@ jobs:
           --collect "XPlat Code Coverage" --results-directory TestResults
           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
           DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.IncludeTestAssembly=true
+      # A fixed version: the next step gives the scanner the Sonar token, so a new release must not be picked up unreviewed.
+      # To update, change the version here after checking its release notes.
       - name: Install scanner
-        run: dotnet tool install --global dotnet-sonarscanner
+        run: dotnet tool install --global dotnet-sonarscanner --version 12.1.0
       - name: Build and analyze
         shell: pwsh
         env:

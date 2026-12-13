@@ -122,8 +122,8 @@ The Health check tab reads many areas of the tenant, so it needs more permission
 | --- | --- |
 | `Application.Read.All` | App secrets and certificates, SAML signing certificates, high-privilege apps, apps without owners, unverified publishers |
 | `DelegatedPermissionGrant.Read.All` | High-privilege apps (delegated consent) |
-| `Policy.Read.All` | MFA required, legacy authentication, report-only policies, guest invitations, user consent, admin consent workflow |
-| `RoleManagement.Read.Directory` | Global Administrators, permanent privileged roles, disabled and synced admins |
+| `Policy.Read.All` | MFA required, legacy authentication, phishing-resistant MFA for admins, device code sign-in, risk policies, report-only policies, guest invitations and guest access, app registration and tenant creation by users, cross-tenant access defaults, user consent, admin consent workflow |
+| `RoleManagement.Read.Directory` | Global Administrators, permanent privileged roles, disabled and synced admins, admin roles given to groups (with `Group.Read.All`) |
 | `AuditLog.Read.All` | MFA registration checks, stale users, app credentials added recently. It also allows reading all sign-in and audit logs |
 | `User.Read.All`, `Group.Read.All`, `Device.Read.All` | Sync errors, disabled accounts, stale users and devices, group owners, dynamic groups, group licensing errors |
 | `Organization.Read.All`, `OnPremDirectorySynchronization.Read.All`, `Domain.Read.All` | Directory sync, password hash sync, domains, email DNS records, contacts |
@@ -141,7 +141,7 @@ The Health check tab reads many areas of the tenant, so it needs more permission
 
 ### User checker permissions
 
-The User checker uses permissions from the Health check list above: `User.Read.All`, `AuditLog.Read.All` (sign-in logs, Entra ID P1), `IdentityRiskyUser.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementApps.Read.All`. For the Defender alerts of each device, add **`Alert.Read.All`** to the **WindowsDefenderATP** permissions, next to `Machine.Read.All`.
+The User checker uses permissions from the Health check list above: `User.Read.All`, `Group.Read.All` and `RoleManagement.Read.Directory` (admin roles, also through groups), `AuditLog.Read.All` (sign-in logs, Entra ID P1, and password and MFA changes), `DelegatedPermissionGrant.Read.All` and `Application.Read.All` (apps the user consented to), `Domain.Read.All` (which inbox rules forward outside the organization), `IdentityRiskyUser.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementApps.Read.All`. For the Defender alerts of each device, add **`Alert.Read.All`** to the **WindowsDefenderATP** permissions, next to `Machine.Read.All`.
 
 The User checker also needs these Microsoft Graph application permissions:
 
@@ -150,6 +150,7 @@ The User checker also needs these Microsoft Graph application permissions:
 | `ExchangeMessageTrace.Read.All` | Failed or blocked mail. Reads the message trace: senders, recipients, subjects and delivery status, not message content |
 | `SecurityAlert.Read.All` | Open security incidents involving the user. Together with `SecurityIncident.Read.All`, it lets Tenant Lens read the alerts in each incident to find the user |
 | `eDiscovery.Read.All` | eDiscovery holds. It can also read the cases, searches and results in Purview eDiscovery |
+| `MailboxSettings.Read` | Suspicious inbox rules. It reads every user's inbox rules and mailbox settings, such as automatic replies, but not their mail |
 
 **Message trace needs one setup step in the tenant.** Microsoft's message trace API answers only when the tenant has a service principal for its "Transport Data Platform" app. An admin with Application Administrator or a higher role creates it once, in PowerShell:
 

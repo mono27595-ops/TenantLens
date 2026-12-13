@@ -305,23 +305,31 @@ Each check needs only its own permissions, so add only those for the checks you 
 | | Managed Google Play | It is connected, but the last app sync failed |
 | | Mobile Threat Defense connectors, device management partners | A connector or partner is unresponsive, rejected or terminated |
 | | Custom domains verified | A domain is not verified |
-| Identity | Global Administrators | Fewer than 2 or more than 4 are active. PIM-eligible ones are counted separately |
+| Identity | Global Administrators | Fewer than 2 or more than 4 are active. Members of a group that holds the role are counted one by one. PIM-eligible ones are counted separately |
 | | Permanent privileged role assignments | More than 2 permanent assignments of privileged roles (needs PIM, so Entra ID P2) |
 | | Users without MFA, admins without MFA | A member user or an admin has not registered an MFA method |
 | | Users with only SMS or voice MFA | A user's only methods are text messages or phone calls |
-| | MFA required for all users | Neither security defaults nor an enabled Conditional Access policy requires MFA for all users and all apps |
-| | Legacy authentication blocked | Neither security defaults nor an enabled policy blocks Exchange ActiveSync and other legacy clients for all users |
+| | MFA required for all users | Neither security defaults nor an enabled Conditional Access policy requires MFA for all users and all apps, or the policies exclude more than the emergency access accounts. Details lists who is excluded from every such policy: users, groups, roles, guests and apps. Someone excluded from one policy but covered by another is not counted. Up to two excluded users pass, as the emergency access accounts |
+| | Legacy authentication blocked | Neither security defaults nor an enabled policy blocks Exchange ActiveSync and other legacy clients for all users, or the policies exclude more than the emergency access accounts, by the same rules as the MFA check |
 | | Conditional Access policies in report-only mode | A policy only reports, and is not enforced |
 | | Risky users, risky service principals | One is at risk and was not remediated or dismissed (Entra ID P2, Workload ID Premium) |
 | | Stale users, guests and devices | One had no activity for 90 days, by the same rules as the Cleanup report |
 | | Disabled accounts with licences | A disabled account still holds a licence |
-| | Disabled accounts with admin roles, admin accounts synced from on-premises | An admin role is held by a disabled account, or by an account synced from Active Directory |
+| | Disabled accounts with admin roles, admin accounts synced from on-premises | An admin role is held by a disabled account, or by an account synced from Active Directory, directly or as a member of a group that holds the role |
+| | Admin roles given to groups | A group holding a privileged role has owners, who can add members and so give the role to anyone. Details lists each such group with its roles and members |
+| | Phishing-resistant MFA for admins | No enabled policy requires a phishing-resistant authentication strength (passkeys and security keys, Windows Hello, certificates) for all apps, or a privileged role is not covered. Exclusions are listed as in the MFA check (Entra ID P1) |
+| | Device code sign-in blocked | No enabled policy blocks the device code flow for all users. Phishing campaigns use it to get tokens without a password (Entra ID P1) |
+| | User risk policy, sign-in risk policy | No enabled policy acts on high user risk or high sign-in risk for all users, by requiring a password change, MFA or remediation, or by blocking (Entra ID P2) |
+| | App registration by users | Any user can register apps |
+| | Tenant creation by users | Any user can create new Entra ID tenants |
+| | Guest user access | Guests have the same access to the directory as members |
+| | Cross-tenant access defaults | By default, MFA or device claims from every other tenant are trusted, or users of every other tenant can reach Teams shared channels (B2B direct connect). Partner tenants with their own settings are counted |
 | | Guest invitations | Anyone, including guests, can invite guests |
 | | Microsoft 365 groups without owners | A Microsoft 365 group has no owner |
 | | Dynamic group processing | A dynamic group's rule processing is paused or failing |
 | | Group licensing errors | A group could not assign its licences to some members |
-| Applications and consent | Apps with high-privilege permissions | An app holds a Microsoft Graph permission that can change the directory, read or send all mail, or grant more rights: as an application permission, or as delegated consent for everyone |
-| | User consent to apps | Users can consent to any app for any permission |
+| Applications and consent | Apps with high-privilege permissions | An app holds a Microsoft Graph, Exchange Online or SharePoint permission that can read or send all mail (including `Mail.Read` and Exchange's `full_access_as_app`), change the directory or all files, or grant more rights: as an application permission, or as delegated consent for everyone. Exchange can limit mail permissions to some mailboxes (RBAC for Applications); Tenant Lens cannot read that, so check it for each app listed |
+| | User consent to apps | Users can consent to any app for any permission, or a custom consent policy is assigned, which Tenant Lens cannot evaluate. Microsoft's low-risk and recommended policies pass |
 | | Admin consent workflow | Users cannot ask an admin to approve an app |
 | | App registrations without owners | An app registration has no owner |
 | | Apps from unverified publishers | An app from another organization (not Microsoft) has no verified publisher |
@@ -388,6 +396,11 @@ Looks for problems around one person: their account, their sign-ins, and each de
 | | Failed or blocked mail (last 7 days) | Mail sent or received by the user failed, was quarantined, or was filtered as spam (message trace) |
 | | Open security incidents involving the user | An open Defender XDR incident has alerts about the user: their account, their mailbox or mail sent to them. This includes Defender for Office 365 (for example phishing, or a user restricted from sending), Defender for Identity, Entra ID Protection and Purview DLP alerts |
 | | eDiscovery holds | The mailbox is in an active Purview eDiscovery hold, so its content cannot be permanently deleted. Not an error, but shown so it is not missed |
+| | Admin roles | The user holds a privileged role, directly, through a group (also nested) or as eligible in PIM, so a compromise of the account reaches much of the tenant. Other roles are listed with a Pass |
+| | Password and sign-in method changes (last 30 days) | The password was changed or reset, or an MFA method was added, changed or removed. Details says when and by whom; attackers often add their own MFA method |
+| | Suspicious inbox rules | An enabled inbox rule forwards or redirects mail outside the organization, deletes mail, or marks it as read, which hides it. Forwarding inside the organization is listed without an issue. Reads the rules, not the mail (Exchange Online) |
+| | Apps the user consented to | The user consented to an app that can reach their mail, files, chats, contacts or calendar, or change data. Unverified publishers are marked. Such access survives a password reset |
+| | Sign-ins from new countries (last 7 days) | A successful sign-in came from a country not seen in the 23 days before. Catches sign-ins Microsoft did not mark as risky (Entra ID P1) |
 | Each Intune device | Compliance | The device is not compliant, with the failing policies and settings |
 | | Configuration profiles | A profile has an error or conflict on the device |
 | | App installs | An app failed to install on the device |

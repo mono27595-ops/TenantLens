@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using static TenantLens.Services.CheckHelpers;
@@ -11,31 +13,9 @@ namespace TenantLens.Services;
 public sealed partial class HealthCheckService
 {
     private const string AreaIdentity = "Identity";
-    private const string GlobalAdministrator = "62e90394-69f5-4237-9190-012177145e10";
-
-    /// <summary>Built-in roles that can take over the tenant or much of it.</summary>
-    private static readonly HashSet<string> PrivilegedRoles = new(StringComparer.OrdinalIgnoreCase)
-    {
-        GlobalAdministrator,
-        "e8611ab8-c189-46e8-94e1-60213ab1f814", // Privileged Role Administrator
-        "7be44c8a-adaf-4e2a-84d6-ab2649e08a13", // Privileged Authentication Administrator
-        "194ae4cb-b126-40b2-bd5b-6091b380977d", // Security Administrator
-        "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3", // Application Administrator
-        "158c047a-c907-4556-b7ef-446551a6b5f7", // Cloud Application Administrator
-        "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9", // Conditional Access Administrator
-        "29232cdf-9323-42fd-ade2-1d097af3e4de", // Exchange Administrator
-        "f28a1f50-f6e7-4571-818b-6a12f2af6b6c", // SharePoint Administrator
-        "fe930be7-5e62-47db-91af-98c3a49a38b1", // User Administrator
-        "3a2c62db-5318-420d-8d74-23affee5d9d5", // Intune Administrator
-        "c4e39bd9-1100-46d3-8c65-fb160da0071f", // Authentication Administrator
-        "729827e3-9c14-49f7-bb1b-9608f156bbb8", // Helpdesk Administrator
-        "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2", // Hybrid Identity Administrator
-    };
-
     private static readonly HashSet<string> PhoneMethods = new(StringComparer.OrdinalIgnoreCase) { "mobilePhone", "alternateMobilePhone", "officePhone" };
 
     private Lazy<Task<CleanupResult>>? _stale;
-    private Lazy<Task<List<JsonElement>>>? _admins;
 
     private IEnumerable<Check> IdentityChecks()
     {
@@ -73,10 +53,17 @@ public sealed partial class HealthCheckService
 
     private async Task<HealthOutcome> GlobalAdminsAsync()
     {
-        var active = (await RoleAssignmentsAsync()).Where(a => Same(Text(a, "roleDefinitionId"), GlobalAdministrator))
-            .Select(a => Text(a, "principalId")).Distinct().Count();
+        // Members of a group that holds the role are counted one by one: a group is not one administrator.
+        var holders = (await PrivilegedHoldersAsync()).Where(h => h.RoleId == GlobalAdministrator).ToList();
+        var active = holders.Select(h => h.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var viaGroups = holders.Where(h => h.Group is not null).Select(h => h.Group!).Distinct().ToList();
         var eligible = await Optional(() => List(Graph + $"roleManagement/directory/roleEligibilitySchedules?$filter=roleDefinitionId eq '{GlobalAdministrator}'"));
-        var pim = eligible is null ? "PIM is not available (Entra ID P2)." : $"{Count(eligible.Count, "more is", "more are")} eligible through PIM.";
+        var pim = eligible is null ? "PIM eligibility could not be read (it needs Entra ID P2 and RoleManagement.Read.Directory)." : $"{Count(eligible.Count, "more is", "more are")} eligible through PIM.";
+
+        if (viaGroups.Count > 0)
+        {
+            pim = $"Counted with the members of {Names(viaGroups)}. {pim}";
+        }
 
         return active is >= 2 and <= 4
             ? HealthOutcome.Pass($"{Count(active, "active Global Administrator")}. {pim}")
@@ -90,10 +77,10 @@ public sealed partial class HealthCheckService
         var instances = await Optional(() => List(Graph + "roleManagement/directory/roleAssignmentScheduleInstances?$select=principalId,roleDefinitionId,assignmentType,endDateTime"));
         if (instances is null)
         {
-            return HealthOutcome.NotApplicable("Privileged Identity Management needs Entra ID P2, so every role assignment is permanent.");
+            return HealthOutcome.NotApplicable("Privileged Identity Management could not be read. It needs Entra ID P2, without which every role assignment is permanent, and RoleManagement.Read.Directory.");
         }
 
-        var permanent = instances.Where(i => PrivilegedRoles.Contains(Text(i, "roleDefinitionId") ?? string.Empty)
+        var permanent = instances.Where(i => PrivilegedRoles.ContainsKey(Text(i, "roleDefinitionId") ?? string.Empty)
             && Same(Text(i, "assignmentType"), "Assigned") && Date(i, "endDateTime") is null).ToList();
 
         // Two permanent Global Administrators are expected: the emergency access accounts.
@@ -149,10 +136,95 @@ public sealed partial class HealthCheckService
                 || Child(p, "grantControls") is { } g && Child(g, "authenticationStrength") is not null)
             && Child(p, "conditions") is { } c && Child(c, "applications") is { } apps
             && Strings(apps, "includeApplications").Contains("All", StringComparer.OrdinalIgnoreCase))
-            .Select(p => Text(p, "displayName") ?? "?").ToList();
+            .ToList();
         return requiring.Count > 0
-            ? HealthOutcome.Pass($"Required by: {Names(requiring)}.")
+            ? await CoverageAsync(requiring, "Required by", "MFA is not required for")
             : HealthOutcome.Issue("No enabled Conditional Access policy requires MFA for all users and all apps, and security defaults are off.");
+    }
+
+    /// <summary>
+    /// Whether policies that apply to all users really reach everyone. Someone excluded from one policy is still
+    /// covered by another that does not exclude them, so only exclusions shared by every policy are gaps. Up to two
+    /// excluded users are expected: the emergency access accounts.
+    /// </summary>
+    private async Task<HealthOutcome> CoverageAsync(List<JsonElement> policies, string coveredBy, string gap)
+    {
+        var names = Names(policies.Select(p => Text(p, "displayName") ?? "?"));
+        var perPolicy = policies.Select(Exclusions).ToList();
+        if (perPolicy.Any(e => e.Count == 0))
+        {
+            return HealthOutcome.Pass($"{coveredBy}: {names}, with no exclusions.");
+        }
+
+        var shared = perPolicy.Skip(1).Aggregate(perPolicy[0].ToHashSet(), (all, next) => { all.IntersectWith(next); return all; });
+        if (shared.Count == 0)
+        {
+            return HealthOutcome.Pass($"{coveredBy}: {names}. Each excludes someone, but nobody is excluded from all of them.");
+        }
+
+        var described = new List<string>();
+        foreach (var (kind, id) in shared.OrderBy(e => e.Kind, StringComparer.Ordinal))
+        {
+            described.Add(await DescribeExclusionAsync(kind, id));
+        }
+
+        var details = $"{coveredBy}: {names}. {gap}: {Names(described)}.";
+        return shared.All(e => e.Kind == "user") && shared.Count <= 2
+            ? HealthOutcome.Pass($"{details} Make sure these are the emergency access accounts.")
+            : HealthOutcome.Issue($"{details} Exclude only the emergency access accounts.");
+    }
+
+    /// <summary>Who a policy leaves out: users, groups, roles, guests and apps.</summary>
+    private static HashSet<(string Kind, string Id)> Exclusions(JsonElement policy)
+    {
+        var excluded = new HashSet<(string Kind, string Id)>();
+        if (Child(policy, "conditions") is not { } conditions)
+        {
+            return excluded;
+        }
+
+        if (Child(conditions, "users") is { } users)
+        {
+            excluded.UnionWith(Strings(users, "excludeUsers").Select(id => ("user", id)));
+            excluded.UnionWith(Strings(users, "excludeGroups").Select(id => ("group", id)));
+            excluded.UnionWith(Strings(users, "excludeRoles").Select(id => ("role", id)));
+            if (Child(users, "excludeGuestsOrExternalUsers") is not null)
+            {
+                excluded.Add(("guests", "guests or external users"));
+            }
+        }
+        if (Child(conditions, "applications") is { } apps)
+        {
+            excluded.UnionWith(Strings(apps, "excludeApplications").Select(id => ("app", id)));
+        }
+
+        return excluded;
+    }
+
+    /// <summary>A readable name for an exclusion; its ID when the name cannot be read, so the gap is still shown.</summary>
+    private async Task<string> DescribeExclusionAsync(string kind, string id)
+    {
+        var url = kind switch
+        {
+            "user" => Graph + $"users/{Uri.EscapeDataString(id)}?$select=displayName,userPrincipalName",
+            "group" => Graph + $"groups/{Uri.EscapeDataString(id)}?$select=displayName",
+            "role" => Graph + $"roleManagement/directory/roleDefinitions/{Uri.EscapeDataString(id)}?$select=displayName",
+            "app" => Graph + $"servicePrincipals(appId='{Uri.EscapeDataString(id)}')?$select=displayName",
+            _ => null
+        };
+        if (url is null)
+        {
+            return id;
+        }
+
+        try
+        {
+            return $"{Text(await Item(url), "displayName") ?? id} ({kind})";
+        }
+        catch (HttpRequestException ex) when (!_ct.IsCancellationRequested && ex.StatusCode is not HttpStatusCode.TooManyRequests)
+        {
+            return $"{id} ({kind})";
+        }
     }
 
     private async Task<HealthOutcome> LegacyAuthAsync()
@@ -166,9 +238,9 @@ public sealed partial class HealthCheckService
             && GrantControls(p).Contains("block", StringComparer.OrdinalIgnoreCase)
             && Child(p, "conditions") is { } c && Strings(c, "clientAppTypes") is var types
             && types.Contains("exchangeActiveSync", StringComparer.OrdinalIgnoreCase) && types.Contains("other", StringComparer.OrdinalIgnoreCase))
-            .Select(p => Text(p, "displayName") ?? "?").ToList();
+            .ToList();
         return blocking.Count > 0
-            ? HealthOutcome.Pass($"Blocked by: {Names(blocking)}.")
+            ? await CoverageAsync(blocking, "Blocked by", "Legacy authentication is not blocked for")
             : HealthOutcome.Issue("No enabled Conditional Access policy blocks legacy authentication (Exchange ActiveSync and other clients) for all users.");
     }
 
@@ -225,23 +297,11 @@ public sealed partial class HealthCheckService
 
     private async Task<HealthOutcome> AdminAccountsAsync(Func<JsonElement, bool> match, string kind, string pass, string advice)
     {
-        _admins ??= new Lazy<Task<List<JsonElement>>>(async () =>
-        {
-            var ids = (await RoleAssignmentsAsync()).Where(a => PrivilegedRoles.Contains(Text(a, "roleDefinitionId") ?? string.Empty))
-                .Select(a => Text(a, "principalId")).OfType<string>().Distinct().ToList();
-            var users = new List<JsonElement>();
-            foreach (var id in ids)
-            {
-                // Role holders can also be groups or service principals, which are not users.
-                if (await Optional(async () => (object)await Item(Graph + $"users/{Uri.EscapeDataString(id)}?$select=displayName,accountEnabled,onPremisesSyncEnabled")) is JsonElement user)
-                {
-                    users.Add(user);
-                }
-            }
-            return users;
-        });
-
-        var found = (await _admins.Value).Where(match).Select(u => Text(u, "displayName") ?? "?").ToList();
+        // Admins through a group are included, named with the group, so a disabled or synced member is not missed.
+        var found = (await PrivilegedHoldersAsync())
+            .Where(h => h.User is { } u && match(u))
+            .Select(h => (Text(h.User!.Value, "displayName") ?? "?") + (h.Group is null ? string.Empty : $" (through {h.Group})"))
+            .Distinct().ToList();
         return found.Count == 0
             ? HealthOutcome.Pass(pass)
             : HealthOutcome.Issue($"{Count(found.Count, kind)} with admin roles: {Names(found)}. {advice}.");

@@ -46,6 +46,7 @@ public sealed partial class UserCheckService
     private CancellationToken _ct;
     private DateTimeOffset _now;
     private Lazy<Task<List<JsonElement>>>? _signIns;
+    private Lazy<Task<List<JsonElement>>>? _audits;
     private Lazy<Task<List<JsonElement>>>? _machines;
 
     /// <param name="token">App token for a resource: Graph or the Defender API.</param>
@@ -70,6 +71,8 @@ public sealed partial class UserCheckService
         ("Failed or blocked mail", Products.Exchange),
         ("Open security incidents", Products.DefenderXdr),
         ("eDiscovery holds", Products.Purview),
+        ("Suspicious inbox rules", Products.Exchange),
+        ("Sign-ins from new countries", Products.EntraP1),
     };
 
     /// <summary>The products the tenant uses; checks for other products are skipped. Null runs every check.</summary>
@@ -93,13 +96,15 @@ public sealed partial class UserCheckService
 
         var id = Text(user, "id")!;
         result.UserName = Text(user, "displayName") ?? Text(user, "userPrincipalName");
+        _audits = new Lazy<Task<List<JsonElement>>>(() => _graph.GetAllAsync(
+            Graph + $"auditLogs/directoryAudits?$filter=targetResources/any(t:t/id eq '{id}') and activityDateTime ge {Since(AuditDays)}", _ct));
         _signIns = new Lazy<Task<List<JsonElement>>>(() => _graph.GetAllAsync(
             Graph + $"auditLogs/signIns?$filter=userId eq '{id}' and createdDateTime ge {Since(SignInDays)}&$top=999", _ct));
 
         // Read once and matched by device ID, for every device of the user.
         _machines = new Lazy<Task<List<JsonElement>>>(() => _defender.GetAllAsync(DefenderApi + "machines", _ct));
 
-        var checks = UserChecks(user, id).Concat(SecurityChecks(user, id)).ToList();
+        var checks = UserChecks(user, id).Concat(SecurityChecks(user, id)).Concat(AccessChecks(id)).ToList();
 
         // The devices come from Intune, so without it there are no device checks.
         var devices = !Uses(Products.Intune) ? new List<JsonElement>() : await Optional(() => _graph.GetAllAsync(Graph + $"users/{id}/managedDevices?$select=id,deviceName,operatingSystem,complianceState,"
@@ -169,6 +174,9 @@ public sealed partial class UserCheckService
 
     private Task<List<JsonElement>> SignInsAsync() => _signIns!.Value;
 
+    /// <summary>Directory changes to the user in the last AuditDays days, read once for the checks that use them.</summary>
+    private Task<List<JsonElement>> AuditsAsync() => _audits!.Value;
+
     /// <summary>Failed sign-ins, without the interrupts that are part of a successful sign-in.</summary>
     private async Task<List<JsonElement>> FailuresAsync() =>
         (await SignInsAsync()).Where(s => Child(s, "status") is { } status && Number(status, "errorCode") is var code && code != 0 && !Interrupts.Contains(code)).ToList();
@@ -214,7 +222,8 @@ public sealed partial class UserCheckService
 
         yield return new Check(UserArea, "User risk", "IdentityRiskyUser.Read.All (Entra ID P2)", async () =>
         {
-            var risk = await Optional(async () =>
+            // Graph has a record only for users who were ever at risk; any other failure must not read as "not at risk".
+            var risk = await IfExists(async () =>
             {
                 using var document = await _graph.GetAsync(Graph + $"identityProtection/riskyUsers/{id}", _ct);
                 return (object)document.RootElement.Clone();
@@ -252,7 +261,7 @@ public sealed partial class UserCheckService
 
         yield return new Check(UserArea, $"Failed directory changes (last {AuditDays} days)", "AuditLog.Read.All", async () =>
         {
-            var failed = (await _graph.GetAllAsync(Graph + $"auditLogs/directoryAudits?$filter=targetResources/any(t:t/id eq '{id}') and activityDateTime ge {Since(AuditDays)}", _ct))
+            var failed = (await AuditsAsync())
                 .Where(a => Same(Text(a, "result"), "failure"))
                 .Select(a => $"{Text(a, "activityDisplayName")?.Trim()} ({Text(a, "resultReason")})").ToList();
             return failed.Count == 0

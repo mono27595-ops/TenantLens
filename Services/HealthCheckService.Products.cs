@@ -31,6 +31,13 @@ public sealed partial class HealthCheckService
         ["Stale guests (no sign-in for 90 days)"] = new[] { Products.EntraP1 },
         ["Dynamic group processing"] = new[] { Products.EntraP1 },
 
+        // Conditional Access and role-assignable groups need Entra ID P1; risk conditions need P2.
+        ["Admin roles given to groups"] = new[] { Products.EntraP1 },
+        ["Phishing-resistant MFA for admins"] = new[] { Products.EntraP1 },
+        ["Device code sign-in blocked"] = new[] { Products.EntraP1 },
+        ["User risk policy"] = new[] { Products.EntraP2 },
+        ["Sign-in risk policy"] = new[] { Products.EntraP2 },
+
         ["Noncompliant devices"] = new[] { Products.Intune },
         ["Devices without a compliance policy"] = new[] { Products.Intune },
         ["Devices not checked in for 30 days"] = new[] { Products.Intune },

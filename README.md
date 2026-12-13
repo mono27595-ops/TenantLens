@@ -26,7 +26,7 @@ A Windows desktop app created to provide microsoft tenant administrators an easy
 | **Cleanup report** | Lists users and devices with no activity for 90 days, and empty groups, so you can review them before removing them. It never deletes anything. |
 | **User requests** | Lists what users asked admins for: app consent requests, emails reported as phishing or junk, and access package requests, with the pending ones first. |
 | **Health check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. Also gathers the open recommendations from Secure Score, Entra ID and Defender for Endpoint. |
-| **User checker** | Checks one person's account, sign-ins and Intune devices, and lists the problems found. |
+| **User checker** | Checks one person's account, sign-ins, admin roles, inbox rules, consented apps and Intune devices, and lists the problems found. |
 
 See [Features](docs/features.md) for how each tab searches and what its results mean.
 
@@ -72,7 +72,7 @@ Select **About** (the ⓘ icon at the top right) to see the version, the author 
 
 **Export to Excel** saves the results to an `.xlsx` file. Exported files can contain sensitive tenant data, such as email addresses, group memberships and who can open which files. Store them where others cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
 
-If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens\error.log`. It contains only the error and where in the code it happened, not search results or sign-in data.
+If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens\error.log`. It contains only the type of error and where in the code it happened, not the error message, search results or sign-in data, so it holds no tenant data.
 
 ## Development
 

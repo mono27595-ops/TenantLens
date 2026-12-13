@@ -55,6 +55,34 @@ internal static class CheckHelpers
         }
     }
 
+    /// <summary>Tenants that publish Microsoft's own apps; their apps are not "unverified".</summary>
+    public static readonly IReadOnlySet<string> MicrosoftTenants = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
+        "72f988bf-86f1-41af-91ab-2d7cd011db47",
+    };
+
+    public const string GlobalAdministrator = "62e90394-69f5-4237-9190-012177145e10";
+
+    /// <summary>Built-in roles that can take over the tenant or much of it, by role template ID.</summary>
+    public static readonly IReadOnlyDictionary<string, string> PrivilegedRoles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [GlobalAdministrator] = "Global Administrator",
+        ["e8611ab8-c189-46e8-94e1-60213ab1f814"] = "Privileged Role Administrator",
+        ["7be44c8a-adaf-4e2a-84d6-ab2649e08a13"] = "Privileged Authentication Administrator",
+        ["194ae4cb-b126-40b2-bd5b-6091b380977d"] = "Security Administrator",
+        ["9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"] = "Application Administrator",
+        ["158c047a-c907-4556-b7ef-446551a6b5f7"] = "Cloud Application Administrator",
+        ["b1be1c3e-b65d-4f19-8427-f6fa0d97feb9"] = "Conditional Access Administrator",
+        ["29232cdf-9323-42fd-ade2-1d097af3e4de"] = "Exchange Administrator",
+        ["f28a1f50-f6e7-4571-818b-6a12f2af6b6c"] = "SharePoint Administrator",
+        ["fe930be7-5e62-47db-91af-98c3a49a38b1"] = "User Administrator",
+        ["3a2c62db-5318-420d-8d74-23affee5d9d5"] = "Intune Administrator",
+        ["c4e39bd9-1100-46d3-8c65-fb160da0071f"] = "Authentication Administrator",
+        ["729827e3-9c14-49f7-bb1b-9608f156bbb8"] = "Helpdesk Administrator",
+        ["8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2"] = "Hybrid Identity Administrator",
+    };
+
     /// <summary>True when a refusal is about a missing licence rather than a missing permission.</summary>
     public static bool IsLicence(string message) =>
         new[] { "licen", "SKU", "premium", "AadPremium" }.Any(word => message.Contains(word, StringComparison.OrdinalIgnoreCase));
@@ -67,6 +95,22 @@ internal static class CheckHelpers
             return await read();
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads an object that may not exist, such as the risk record of a user who was never at risk: only "not found"
+    /// gives null. A refusal is passed on, so a missing permission or licence shows as n/a and never as a pass.
+    /// </summary>
+    public static async Task<T?> IfExists<T>(Func<Task<T>> read) where T : class
+    {
+        try
+        {
+            return await read();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound)
         {
             return null;
         }

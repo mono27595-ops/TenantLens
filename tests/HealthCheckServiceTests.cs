@@ -60,18 +60,23 @@ public class HealthCheckServiceTests
             ["identitySecurityDefaultsEnforcementPolicy"] = """{"isEnabled":false}""",
             ["conditionalAccess/policies"] = V(
                 """{"displayName":"Require MFA","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]}},"grantControls":{"builtInControls":["mfa"]}}""",
-                """{"displayName":"Block legacy","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]},"clientAppTypes":["exchangeActiveSync","other"]},"grantControls":{"builtInControls":["block"]}}"""),
+                """{"displayName":"Block legacy","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]},"clientAppTypes":["exchangeActiveSync","other"]},"grantControls":{"builtInControls":["block"]}}""",
+                """{"displayName":"Phishing-resistant admins","state":"enabled","conditions":{"users":{"includeUsers":["All"],"excludeUsers":["u1"]},"applications":{"includeApplications":["All"]}},"grantControls":{"authenticationStrength":{"id":"00000000-0000-0000-0000-000000000004"}}}""",
+                """{"displayName":"Block device code","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]},"authenticationFlows":{"transferMethods":"deviceCodeFlow,authenticationTransfer"}},"grantControls":{"builtInControls":["block"]}}""",
+                """{"displayName":"User risk","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]},"userRiskLevels":["high"]},"grantControls":{"operator":"AND","builtInControls":["mfa","passwordChange"]}}""",
+                """{"displayName":"Sign-in risk","state":"enabled","conditions":{"users":{"includeUsers":["All"]},"applications":{"includeApplications":["All"]},"signInRiskLevels":["high","medium"]},"grantControls":{"builtInControls":["mfa"]}}"""),
             ["riskyUsers"] = Empty,
             ["riskyServicePrincipals"] = Empty,
             ["users?$select=id,displayName,userPrincipalName,accountEnabled"] = V("""{"id":"u1","displayName":"Active","userType":"Member","signInActivity":{"lastSignInDateTime":"2026-12-01T00:00:00Z"}}"""),
             ["users?$filter=accountEnabled eq false"] = V("""{"displayName":"Left","assignedLicenses":[]}"""),
-            ["policies/authorizationPolicy"] = """{"allowInvitesFrom":"adminsAndGuestInviters","defaultUserRolePermissions":{"permissionGrantPoliciesAssigned":["ManagePermissionGrantsForSelf.microsoft-user-default-low"]}}""",
+            ["policies/authorizationPolicy"] = """{"allowInvitesFrom":"adminsAndGuestInviters","guestUserRoleId":"10dae51f-b6af-4016-8d66-8c2a99b929b3","defaultUserRolePermissions":{"allowedToCreateApps":false,"allowedToCreateTenants":false,"permissionGrantPoliciesAssigned":["ManagePermissionGrantsForSelf.microsoft-user-default-low"]}}""",
+            ["crossTenantAccessPolicy/default"] = """{"inboundTrust":{"isMfaAccepted":false,"isCompliantDeviceAccepted":false},"b2bDirectConnectInbound":{"usersAndGroups":{"accessType":"blocked"}}}""",
             ["groupTypes/any(c:c eq 'Unified')"] = V("""{"displayName":"Team","owners":[{"id":"u1"}]}"""),
             ["groupTypes/any(c:c eq 'DynamicMembership')"] = V("""{"displayName":"All staff","membershipRuleProcessingState":"On","membershipRuleProcessingStatus":{"status":"Succeeded"}}"""),
             ["hasMembersWithLicenseErrors"] = Empty,
 
             // Applications
-            ["servicePrincipals?$filter=appId eq '00000003"] = V("""{"id":"graph-sp","appRoles":[{"id":"r1","value":"User.Read.All"},{"id":"r2","value":"Mail.ReadWrite"}]}"""),
+            ["servicePrincipals?$filter=appId eq '00000003-0000-0000-c000-000000000000'"] = V("""{"id":"graph-sp","appRoles":[{"id":"r1","value":"User.Read.All"},{"id":"r2","value":"Mail.ReadWrite"}]}"""),
             ["servicePrincipals/graph-sp/appRoleAssignedTo"] = V("""{"principalDisplayName":"Tenant Lens","appRoleId":"r1"}"""),
             ["oauth2PermissionGrants"] = V("""{"clientId":"c1","scope":"User.Read openid"}"""),
             ["adminConsentRequestPolicy"] = """{"isEnabled":true}""",
@@ -204,7 +209,19 @@ public class HealthCheckServiceTests
             """{"id":"s2","displayName":"Stale guest","userType":"Guest","signInActivity":{"lastSignInDateTime":"2026-01-01T00:00:00Z"}}""");
         a["v1.0/devices?"] = V("""{"id":"e1","displayName":"OLD-PC","approximateLastSignInDateTime":"2026-01-01T00:00:00Z"}""");
         a["users?$filter=accountEnabled eq false"] = V("""{"displayName":"Left","assignedLicenses":[{"skuId":"x"}]}""");
-        a["policies/authorizationPolicy"] = """{"allowInvitesFrom":"everyone","defaultUserRolePermissions":{"permissionGrantPoliciesAssigned":["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"]}}""";
+        a["policies/authorizationPolicy"] = """{"allowInvitesFrom":"everyone","guestUserRoleId":"a0b1b346-4d3e-4e8b-98f8-753987be4970","defaultUserRolePermissions":{"allowedToCreateApps":true,"allowedToCreateTenants":true,"permissionGrantPoliciesAssigned":["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"]}}""";
+        a["crossTenantAccessPolicy/default"] = """{"inboundTrust":{"isMfaAccepted":true,"isCompliantDeviceAccepted":true},"b2bDirectConnectInbound":{"usersAndGroups":{"accessType":"allowed"}}}""";
+        a["crossTenantAccessPolicy/partners"] = V("""{"tenantId":"partner-1"}""");
+        // Global Administrator through a group whose owner can add anyone.
+        a["roleManagement/directory/roleAssignments?"] = V(
+            """{"principalId":"u1","roleDefinitionId":"62e90394-69f5-4237-9190-012177145e10"}""",
+            """{"principalId":"grp1","roleDefinitionId":"62e90394-69f5-4237-9190-012177145e10"}""");
+        tenant.Graph.On(r => r.Url.Contains("users/grp1", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.NotFound, "Not found"));
+        a["groups/grp1?"] = """{"id":"grp1","displayName":"Tier 0 admins"}""";
+        a["groups/grp1/transitiveMembers"] = V("""{"id":"m1","displayName":"Member One","accountEnabled":false,"onPremisesSyncEnabled":true}""", """{"id":"u1","displayName":"Admin One","accountEnabled":true}""",
+            """{"id":"m2","displayName":"Member Two","accountEnabled":true}""", """{"id":"m3","displayName":"Member Three","accountEnabled":true}""",
+            """{"id":"m4","displayName":"Member Four","accountEnabled":true}""");
+        a["groups/grp1/owners"] = V("""{"displayName":"Helpdesk Joe"}""");
         a["groupTypes/any(c:c eq 'Unified')"] = V("""{"displayName":"Old team","owners":[]}""");
         a["groupTypes/any(c:c eq 'DynamicMembership')"] = V("""{"displayName":"Broken","membershipRuleProcessingState":"On","membershipRuleProcessingStatus":{"status":"Failed"}}""");
         a["hasMembersWithLicenseErrors"] = V("""{"displayName":"Licensed staff"}""");
@@ -270,6 +287,17 @@ public class HealthCheckServiceTests
         Assert.Contains("SPE_E3 (3)", results["Unassigned licences"].Details, StringComparison.Ordinal);
         Assert.Contains("fabrikam.com (more than one SPF record", results["SPF records"].Details, StringComparison.Ordinal);
         Assert.Contains("Admin tool (Directory.ReadWrite.All, delegated)", results["Apps with high-privilege permissions"].Details, StringComparison.Ordinal);
+
+        // Admins through groups are counted and checked one by one.
+        Assert.Contains("5 active Global Administrators", results["Global Administrators"].Details, StringComparison.Ordinal);
+        Assert.Contains("Tier 0 admins (owners: Helpdesk Joe)", results["Admin roles given to groups"].Details, StringComparison.Ordinal);
+        Assert.Contains("Tier 0 admins (Global Administrator; 5 members)", results["Admin roles given to groups"].Details, StringComparison.Ordinal);
+        Assert.Contains("Member One (through Tier 0 admins)", results["Disabled accounts with admin roles"].Details, StringComparison.Ordinal);
+        Assert.Contains("Member One (through Tier 0 admins)", results["Admin accounts synced from on-premises"].Details, StringComparison.Ordinal);
+        Assert.Contains("MFA, compliant devices from every other tenant are trusted", results["Cross-tenant access defaults"].Details, StringComparison.Ordinal);
+        Assert.Contains("Teams shared channels", results["Cross-tenant access defaults"].Details, StringComparison.Ordinal);
+        Assert.Contains("1 partner tenant has separate settings", results["Cross-tenant access defaults"].Details, StringComparison.Ordinal);
+        Assert.Contains("same access to the directory as members", results["Guest user access"].Details, StringComparison.Ordinal);
 
         // Recommendations: a summary row per source, then one row each, most important first.
         Assert.Equal("2 of 3 improvement actions open, worth 14 points. Each is listed below, most points first. 1 action marked as risk accepted or third party left out.",
@@ -454,7 +482,141 @@ public class HealthCheckServiceTests
         var admins = results["Global Administrators"];
         Assert.Equal("Issue", admins.Result);
         Assert.Contains("6 active Global Administrators", admins.Details, StringComparison.Ordinal);
-        Assert.Contains("PIM is not available", admins.Details, StringComparison.Ordinal);
+        Assert.Contains("PIM eligibility could not be read", admins.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Admin_accounts_that_cannot_be_read_are_not_applicable_and_never_a_pass()
+    {
+        var tenant = new Tenant();
+        tenant.Graph.On(r => r.Url.Contains("users/u1?", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "Insufficient privileges to complete the operation."));
+
+        var results = await tenant.RunAsync(areas: new[] { "Identity" });
+
+        var disabled = results.Values.Single(r => r.Check.StartsWith("Disabled accounts with admin roles", StringComparison.Ordinal));
+        Assert.Equal("n/a", disabled.Result);
+        Assert.StartsWith("Missing permission", disabled.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task High_privilege_apps_include_mail_reading_and_Exchange_and_SharePoint_permissions()
+    {
+        var tenant = new Tenant();
+        var a = tenant.Answers;
+        a["servicePrincipals?$filter=appId eq '00000003-0000-0000-c000-000000000000'"] = V("""{"id":"graph-sp","appRoles":[{"id":"r1","value":"User.Read.All"},{"id":"r3","value":"Mail.Read"}]}""");
+        a["servicePrincipals/graph-sp/appRoleAssignedTo"] = V("""{"principalDisplayName":"Mail archiver","appRoleId":"r3"}""");
+        a["servicePrincipals?$filter=appId eq '00000002-0000-0ff1-ce00-000000000000'"] = V("""{"id":"exo-sp","appRoles":[{"id":"e1","value":"full_access_as_app"}]}""");
+        a["servicePrincipals/exo-sp/appRoleAssignedTo"] = V("""{"principalDisplayName":"Old EWS tool","appRoleId":"e1"}""");
+        a["servicePrincipals?$filter=appId eq '00000003-0000-0ff1-ce00-000000000000'"] = V("""{"id":"spo-sp","appRoles":[{"id":"s1","value":"Sites.FullControl.All"}]}""");
+        a["servicePrincipals/spo-sp/appRoleAssignedTo"] = V("""{"principalDisplayName":"Backup","appRoleId":"s1"}""");
+        // Delegated Mail.Read reads only the signed-in user's own mail, so it is not high privilege.
+        a["oauth2PermissionGrants"] = V("""{"clientId":"c1","scope":"Mail.Read User.Read"}""");
+
+        var apps = (await tenant.RunAsync(areas: new[] { "Applications and consent" }))["Apps with high-privilege permissions"];
+
+        Assert.Equal("Issue", apps.Result);
+        Assert.Contains("Mail archiver (Mail.Read)", apps.Details, StringComparison.Ordinal);
+        Assert.Contains("Old EWS tool (Exchange Online full_access_as_app)", apps.Details, StringComparison.Ordinal);
+        Assert.Contains("Backup (SharePoint Sites.FullControl.All)", apps.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("delegated", apps.Details, StringComparison.Ordinal);
+        Assert.Contains("RBAC for Applications", apps.Details, StringComparison.Ordinal);
+    }
+
+    private static string MfaPolicy(string name, string users, string apps = "") =>
+        "{\"displayName\":\"" + name + "\",\"state\":\"enabled\",\"grantControls\":{\"builtInControls\":[\"mfa\"]},"
+        + "\"conditions\":{\"users\":{\"includeUsers\":[\"All\"]" + users + "},\"applications\":{\"includeApplications\":[\"All\"]" + apps + "}}}";
+
+    [Theory]
+    [InlineData("", "", "Pass", "Required by: Require MFA, with no exclusions.")]
+    [InlineData(",\"excludeUsers\":[\"u1\",\"u2\"]", "", "Pass", "MFA is not required for: Admin One (user), Admin Two (user). Make sure these are the emergency access accounts.")]
+    [InlineData(",\"excludeUsers\":[\"u1\"],\"excludeGroups\":[\"g1\"]", "", "Issue", "MFA is not required for: Contractors (group), Admin One (user). Exclude only")]
+    [InlineData(",\"excludeRoles\":[\"62e90394-69f5-4237-9190-012177145e10\"],\"excludeGuestsOrExternalUsers\":{\"guestOrExternalUserTypes\":\"b2bCollaborationGuest\"}", "", "Issue", "guests or external users, Global Administrator (role)")]
+    [InlineData("", ",\"excludeApplications\":[\"app-1\"]", "Issue", "MFA is not required for: Legacy portal (app)")]
+    [InlineData(",\"excludeGroups\":[\"g-unreadable\"]", "", "Issue", "MFA is not required for: g-unreadable (group)")]
+    public async Task MFA_policy_exclusions_are_listed(string users, string apps, string result, string details)
+    {
+        var tenant = new Tenant();
+        tenant.Answers["conditionalAccess/policies"] = V(MfaPolicy("Require MFA", users, apps));
+        tenant.Answers["groups/g1?"] = """{"displayName":"Contractors"}""";
+        tenant.Answers["roleDefinitions/62e90394"] = """{"displayName":"Global Administrator"}""";
+        tenant.Answers["servicePrincipals(appId='app-1')"] = """{"displayName":"Legacy portal"}""";
+        tenant.Graph.On(r => r.Url.Contains("groups/g-unreadable", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, "Denied"));
+
+        var mfa = (await tenant.RunAsync(areas: new[] { "Identity" }))["MFA required for all users"];
+
+        Assert.Equal(result, mfa.Result);
+        Assert.Contains(details, mfa.Details, StringComparison.Ordinal);
+    }
+
+    private static string StrengthPolicy(string users, string strength) =>
+        "{\"displayName\":\"Strong admins\",\"state\":\"enabled\",\"conditions\":{\"users\":{" + users + "},\"applications\":{\"includeApplications\":[\"All\"]}},"
+        + "\"grantControls\":{\"authenticationStrength\":" + strength + "}}";
+
+    [Theory]
+    [InlineData("\"includeUsers\":[\"All\"]", "{\"id\":\"custom\",\"allowedCombinations\":[\"fido2\",\"windowsHelloForBusiness\"]}", "Pass", "with no exclusions")]
+    [InlineData("\"includeRoles\":[\"62e90394-69f5-4237-9190-012177145e10\"]", "{\"id\":\"00000000-0000-0000-0000-000000000004\"}", "Issue", "not required for these privileged roles: Privileged Role Administrator")]
+    [InlineData("\"includeUsers\":[\"All\"],\"excludeRoles\":[\"62e90394-69f5-4237-9190-012177145e10\"]", "{\"id\":\"00000000-0000-0000-0000-000000000004\"}", "Issue", "privileged roles: Global Administrator")]
+    [InlineData("\"includeUsers\":[\"All\"]", "{\"id\":\"00000000-0000-0000-0000-000000000002\",\"allowedCombinations\":[\"password,microsoftAuthenticatorPush\",\"fido2\"]}", "Issue", "No enabled Conditional Access policy requires phishing-resistant MFA")]
+    public async Task Phishing_resistant_MFA_must_cover_every_privileged_role(string users, string strength, string result, string details)
+    {
+        var tenant = new Tenant();
+        tenant.Answers["conditionalAccess/policies"] = V(StrengthPolicy(users, strength));
+
+        var check = (await tenant.RunAsync(areas: new[] { "Identity" }))["Phishing-resistant MFA for admins"];
+
+        Assert.Equal(result, check.Result);
+        Assert.Contains(details, check.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_risk_or_device_code_policies_the_checks_are_issues()
+    {
+        var tenant = new Tenant();
+        tenant.Answers["conditionalAccess/policies"] = V(MfaPolicy("Require MFA", ""));
+
+        var results = await tenant.RunAsync(areas: new[] { "Identity" });
+
+        Assert.Equal("Issue", results["Device code sign-in blocked"].Result);
+        Assert.Equal("Issue", results["User risk policy"].Result);
+        Assert.Contains("risk detections change nothing", results["Sign-in risk policy"].Details, StringComparison.Ordinal);
+        Assert.Equal("Pass", results["Admin roles given to groups"].Result);
+    }
+
+    [Fact]
+    public async Task Someone_excluded_from_one_policy_but_covered_by_another_is_not_a_gap()
+    {
+        var tenant = new Tenant();
+        tenant.Answers["conditionalAccess/policies"] = V(
+            MfaPolicy("MFA for staff", ",\"excludeGroups\":[\"g1\"]"),
+            MfaPolicy("MFA for contractors", ",\"excludeGroups\":[\"g2\"]"),
+            """{"displayName":"Block legacy","state":"enabled","conditions":{"users":{"includeUsers":["All"],"excludeGroups":["g1"]},"applications":{"includeApplications":["All"]},"clientAppTypes":["exchangeActiveSync","other"]},"grantControls":{"builtInControls":["block"]}}""");
+        tenant.Answers["groups/g1?"] = """{"displayName":"Contractors"}""";
+
+        var results = await tenant.RunAsync(areas: new[] { "Identity" });
+
+        Assert.Equal("Pass", results["MFA required for all users"].Result);
+        Assert.Contains("nobody is excluded from all of them", results["MFA required for all users"].Details, StringComparison.Ordinal);
+        Assert.Equal("Issue", results["Legacy authentication blocked"].Result);
+        Assert.Contains("Legacy authentication is not blocked for: Contractors (group)", results["Legacy authentication blocked"].Details, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("", "Pass", "cannot consent")]
+    [InlineData("\"ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-team\"", "Pass", "cannot consent")]
+    [InlineData("\"ManagePermissionGrantsForSelf.microsoft-user-default-low\"", "Pass", "only to low-risk permissions")]
+    [InlineData("\"ManagePermissionGrantsForSelf.microsoft-user-default-recommended\"", "Pass", "as Microsoft recommends")]
+    [InlineData("\"ManagePermissionGrantsForSelf.contoso-sales-apps\"", "Issue", "custom consent policy (contoso-sales-apps)")]
+    [InlineData("\"ManagePermissionGrantsForSelf.microsoft-user-default-low\",\"ManagePermissionGrantsForSelf.contoso-sales-apps\"", "Issue", "custom consent policy")]
+    [InlineData("\"ManagePermissionGrantsForSelf.microsoft-user-default-legacy\"", "Issue", "any app asking for any permission")]
+    public async Task User_consent_is_reported_for_every_kind_of_policy(string policies, string result, string details)
+    {
+        var tenant = new Tenant();
+        tenant.Answers["policies/authorizationPolicy"] = $$$"""{"allowInvitesFrom":"adminsAndGuestInviters","defaultUserRolePermissions":{"permissionGrantPoliciesAssigned":[{{{policies}}}]}}""";
+
+        var consent = (await tenant.RunAsync(areas: new[] { "Applications and consent" }))["User consent to apps"];
+
+        Assert.Equal(result, consent.Result);
+        Assert.Contains(details, consent.Details, StringComparison.Ordinal);
     }
 
     [Fact]

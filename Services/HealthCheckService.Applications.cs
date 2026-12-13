@@ -15,11 +15,12 @@ public sealed partial class HealthCheckService
     private const string AreaApplications = "Applications and consent";
     private const string GraphAppId = "00000003-0000-0000-c000-000000000000";
 
-    /// <summary>Tenants that publish Microsoft's own apps; their apps are not "unverified".</summary>
-    private static readonly HashSet<string> MicrosoftTenants = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The Microsoft APIs whose permissions can reach all mail, files or the directory.</summary>
+    private static readonly (string Name, string AppId)[] PrivilegedApis =
     {
-        "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
-        "72f988bf-86f1-41af-91ab-2d7cd011db47",
+        ("Microsoft Graph", GraphAppId),
+        ("Exchange Online", "00000002-0000-0ff1-ce00-000000000000"),
+        ("SharePoint", "00000003-0000-0ff1-ce00-000000000000"),
     };
 
     private IEnumerable<Check> ApplicationChecks()
@@ -32,52 +33,95 @@ public sealed partial class HealthCheckService
         yield return new Check(AreaApplications, "App credentials added in the last 30 days", "AuditLog.Read.All", RecentCredentialsAsync);
     }
 
-    /// <summary>Permissions that can read all mail, change the directory or grant more permissions.</summary>
+    /// <summary>Permissions that can read or send all mail, change the directory or files, or grant more permissions.</summary>
     [GeneratedRegex(@"ReadWrite\.All$|^Mail\.(ReadWrite|Send)|^RoleManagement\.ReadWrite|^AppRoleAssignment\.ReadWrite|^Application\.ReadWrite|^Directory\.ReadWrite|FullControl|^full_access_as_app$", RegexOptions.IgnoreCase)]
     private static partial Regex HighPrivilege();
 
+    /// <summary>
+    /// As an application permission, Mail.Read reads every mailbox. Delegated, it reads only the signed-in user's own
+    /// mail, which many ordinary apps ask for, so it counts only as an application permission.
+    /// </summary>
+    [GeneratedRegex(@"^Mail\.Read$", RegexOptions.IgnoreCase)]
+    private static partial Regex HighPrivilegeAppOnly();
+
     private async Task<HealthOutcome> HighPrivilegeAppsAsync()
     {
-        var graph = (await List(Graph + $"servicePrincipals?$filter=appId eq '{GraphAppId}'&$select=id,appRoles")).First();
-        var graphId = Text(graph, "id")!;
-        var roles = Array(graph, "appRoles").ToDictionary(r => Text(r, "id") ?? string.Empty, r => Text(r, "value") ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-
         var found = new List<string>();
-        foreach (var assignment in await List(Graph + $"servicePrincipals/{graphId}/appRoleAssignedTo?$top=999"))
+        var mail = false;
+        foreach (var (name, appId) in PrivilegedApis)
         {
-            if (roles.TryGetValue(Text(assignment, "appRoleId") ?? string.Empty, out var permission) && HighPrivilege().IsMatch(permission))
+            // An API the tenant does not use, such as Exchange Online without Exchange, has no service principal.
+            var api = (await List(Graph + $"servicePrincipals?$filter=appId eq '{appId}'&$select=id,appRoles")).FirstOrDefault();
+            if (api.ValueKind != JsonValueKind.Object || Text(api, "id") is not { } apiId)
             {
-                found.Add($"{Text(assignment, "principalDisplayName")} ({permission})");
+                continue;
+            }
+
+            // Graph permissions are named as they are; the others say which API they belong to.
+            var label = appId == GraphAppId ? string.Empty : name + " ";
+            var roles = Array(api, "appRoles").ToDictionary(r => Text(r, "id") ?? string.Empty, r => Text(r, "value") ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+            foreach (var assignment in await List(Graph + $"servicePrincipals/{apiId}/appRoleAssignedTo?$top=999"))
+            {
+                if (roles.TryGetValue(Text(assignment, "appRoleId") ?? string.Empty, out var permission)
+                    && (HighPrivilege().IsMatch(permission) || HighPrivilegeAppOnly().IsMatch(permission)))
+                {
+                    found.Add($"{Text(assignment, "principalDisplayName")} ({label}{permission})");
+                    mail |= name == "Exchange Online" || permission.StartsWith("Mail.", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            // Delegated permissions consented for the whole organization.
+            foreach (var grant in await List(Graph + $"oauth2PermissionGrants?$filter=resourceId eq '{apiId}' and consentType eq 'AllPrincipals'"))
+            {
+                var risky = (Text(grant, "scope") ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => HighPrivilege().IsMatch(s)).ToList();
+                if (risky.Count > 0)
+                {
+                    var client = await Item(Graph + $"servicePrincipals/{Uri.EscapeDataString(Text(grant, "clientId") ?? string.Empty)}?$select=displayName");
+                    found.Add($"{Text(client, "displayName")} ({label}{string.Join(", ", risky)}, delegated)");
+                }
             }
         }
 
-        // Delegated permissions consented for the whole organization.
-        foreach (var grant in await List(Graph + $"oauth2PermissionGrants?$filter=resourceId eq '{graphId}' and consentType eq 'AllPrincipals'"))
-        {
-            var risky = (Text(grant, "scope") ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => HighPrivilege().IsMatch(s)).ToList();
-            if (risky.Count > 0)
-            {
-                var client = await Item(Graph + $"servicePrincipals/{Uri.EscapeDataString(Text(grant, "clientId") ?? string.Empty)}?$select=displayName");
-                found.Add($"{Text(client, "displayName")} ({string.Join(", ", risky)}, delegated)");
-            }
-        }
-
+        // Exchange can limit an app to some mailboxes (RBAC for Applications), which Graph cannot show.
+        var scoped = mail ? " Exchange can limit mail permissions to some mailboxes with RBAC for Applications, which Tenant Lens cannot read." : string.Empty;
         return found.Count == 0
-            ? HealthOutcome.Pass("No app holds Microsoft Graph permissions to change the directory, read all mail or grant itself more rights.")
-            : HealthOutcome.Issue($"Review these, and remove permissions the apps do not need: {Names(found)}.");
+            ? HealthOutcome.Pass("No app holds Microsoft Graph, Exchange Online or SharePoint permissions to read all mail, change the directory or files, or grant itself more rights.")
+            : HealthOutcome.Issue($"Review these, and remove permissions the apps do not need: {Names(found)}.{scoped}");
     }
 
     private async Task<HealthOutcome> UserConsentAsync()
     {
         var policy = await AuthorizationPolicyAsync();
-        var assigned = Child(policy, "defaultUserRolePermissions") is { } permissions
-            ? Strings(permissions, "permissionGrantPoliciesAssigned")
-            : new List<string>();
-        return assigned.Any(p => p.EndsWith("microsoft-user-default-legacy", StringComparison.OrdinalIgnoreCase))
-            ? HealthOutcome.Issue("Users can consent to any app asking for any permission they hold. Allow only low-risk permissions from verified publishers, or none.")
-            : assigned.Any(p => p.EndsWith("microsoft-user-default-low", StringComparison.OrdinalIgnoreCase))
-                ? HealthOutcome.Pass("Users can consent only to low-risk permissions from verified publishers.")
-                : HealthOutcome.Pass("Users cannot consent to apps; an admin must approve them.");
+        // Only the policies for users consenting for themselves; ManagePermissionGrantsForOwnedResource ones are about group
+        // and team owners, a separate setting.
+        const string ForSelf = "ManagePermissionGrantsForSelf.";
+        var assigned = (Child(policy, "defaultUserRolePermissions") is { } permissions
+                ? Strings(permissions, "permissionGrantPoliciesAssigned")
+                : new List<string>())
+            .Where(p => p.StartsWith(ForSelf, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p[ForSelf.Length..])
+            .ToList();
+
+        if (assigned.Count == 0)
+        {
+            return HealthOutcome.Pass("Users cannot consent to apps; an admin must approve them.");
+        }
+        if (assigned.Any(p => Same(p, "microsoft-user-default-legacy")))
+        {
+            return HealthOutcome.Issue("Users can consent to any app asking for any permission they hold. Allow only low-risk permissions from verified publishers, or none.");
+        }
+
+        // A policy this check does not know can allow anything, so it is never reported as "users cannot consent".
+        var known = new[] { "microsoft-user-default-low", "microsoft-user-default-recommended" };
+        var custom = assigned.Where(p => !known.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (custom.Count > 0)
+        {
+            return HealthOutcome.Issue($"Users can consent to apps under a custom consent policy ({Names(custom)}), which Tenant Lens cannot evaluate. Review what it allows in Entra ID.");
+        }
+
+        return assigned.Any(p => Same(p, "microsoft-user-default-recommended"))
+            ? HealthOutcome.Pass("Users can consent to apps as Microsoft recommends: its managed policy currently allows low-risk permissions from verified publishers.")
+            : HealthOutcome.Pass("Users can consent only to low-risk permissions from verified publishers.");
     }
 
     private async Task<HealthOutcome> AdminConsentWorkflowAsync()

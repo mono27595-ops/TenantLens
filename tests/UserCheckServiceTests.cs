@@ -79,7 +79,7 @@ public class UserCheckServiceTests
 
         Assert.Equal("Jane Doe", result.UserName);
         Assert.All(result.Items, i => Assert.True(i.Result == "Pass", $"{i.Area} / {i.Check}: {i.Result}: {i.Details}"));
-        Assert.Equal(12, result.Items.Count(i => i.Area == "Account"));
+        Assert.Equal(17, result.Items.Count(i => i.Area == "Account"));
         Assert.Equal(9, result.Items.Count(i => i.Area == "LAPTOP-1"));
         Assert.Equal((result.Items.Count, result.Items.Count), progress.Items.Last());
         Assert.All(progress.Items, p => Assert.Equal(result.Items.Count, p.Total));
@@ -100,8 +100,20 @@ public class UserCheckServiceTests
             """{"status":{"errorCode":50126,"failureReason":"Invalid username or password."},"deviceDetail":{"deviceId":"d1"},"conditionalAccessStatus":"notApplied"}""",
             """{"status":{"errorCode":50126,"failureReason":"Invalid username or password."},"deviceDetail":{"deviceId":"d1"}}""",
             """{"status":{"errorCode":53003,"failureReason":"Blocked by Conditional Access."},"conditionalAccessStatus":"failure","appliedConditionalAccessPolicies":[{"displayName":"Require compliant device","result":"failure"}],"deviceDetail":{"deviceId":"other"}}""",
-            """{"status":{"errorCode":0},"riskLevelDuringSignIn":"high","ipAddress":"203.0.113.9","location":{"countryOrRegion":"XX"}}""");
-        a["auditLogs/directoryAudits"] = V("""{"activityDisplayName":"Reset password ","result":"failure","resultReason":"Password does not meet policy"}""");
+            """{"status":{"errorCode":0},"createdDateTime":"2026-12-11T03:00:00Z","appDisplayName":"OfficeHome","riskLevelDuringSignIn":"high","ipAddress":"203.0.113.9","location":{"countryOrRegion":"XX","city":"Faraway"}}""",
+            """{"status":{"errorCode":0},"createdDateTime":"2026-11-20T09:00:00Z","location":{"countryOrRegion":"PL","city":"Warsaw"}}""");
+        a["auditLogs/directoryAudits"] = V(
+            """{"activityDisplayName":"Reset password ","result":"failure","resultReason":"Password does not meet policy"}""",
+            """{"activityDisplayName":"User registered security info","result":"success","activityDateTime":"2026-12-11T03:05:00Z","initiatedBy":{"user":{"userPrincipalName":"jane@contoso.com"}}}""");
+        a["users/u1/transitiveMemberOf"] = V("""{"id":"g7","displayName":"Tier 0 admins"}""");
+        a["roleManagement/directory/roleAssignments"] = V("""{"principalId":"g7","roleDefinitionId":"62e90394-69f5-4237-9190-012177145e10"}""");
+        a["messageRules"] = V(
+            """{"displayName":"x","isEnabled":true,"actions":{"forwardTo":[{"emailAddress":{"address":"drop@evil.example"}}],"moveToFolder":"AAMk","markAsRead":true}}""",
+            """{"displayName":"To my team","isEnabled":true,"actions":{"forwardTo":[{"emailAddress":{"address":"bob@contoso.com"}}]}}""",
+            """{"displayName":"Off","isEnabled":false,"actions":{"delete":true}}""");
+        a["domains?"] = V("""{"id":"contoso.com"}""");
+        a["oauth2PermissionGrants"] = V("""{"clientId":"c9","scope":"Mail.Read offline_access"}""");
+        a["servicePrincipals/c9"] = """{"displayName":"PDF Helper"}""";
         a["users/u1/managedDevices"] = V("""{"id":"m1","deviceName":"LAPTOP-1","operatingSystem":"Windows","complianceState":"noncompliant","lastSyncDateTime":"2026-11-01T00:00:00Z","isEncrypted":false,"azureADDeviceId":"d1"}""");
         a["m1/deviceCompliancePolicyStates"] = V("""{"displayName":"Windows compliance","state":"nonCompliant","settingStates":[{"settingName":"BitLocker","state":"nonCompliant"},{"settingName":"Firewall","state":"compliant"}]}""");
         a["m1/deviceConfigurationStates"] = V("""{"displayName":"VPN","state":"error"}""");
@@ -137,6 +149,17 @@ public class UserCheckServiceTests
         Assert.Contains("app execution restricted since", defender, StringComparison.Ordinal);
         Assert.Contains("high risk score", defender, StringComparison.Ordinal);
         Assert.Contains("CVE-9", items["LAPTOP-1|Critical vulnerabilities"].Details, StringComparison.Ordinal);
+        Assert.StartsWith("Holds privileged roles: Global Administrator (through Tier 0 admins).", items["Account|Admin roles"].Details, StringComparison.Ordinal);
+        Assert.StartsWith("1 change: User registered security info on ", items["Account|Password and sign-in method changes (last 30 days)"].Details, StringComparison.Ordinal);
+        Assert.Contains("by jane@contoso.com", items["Account|Password and sign-in method changes (last 30 days)"].Details, StringComparison.Ordinal);
+        var rules = items["Account|Suspicious inbox rules"].Details;
+        Assert.Contains("x (forwards to drop@evil.example outside the organization; moves mail and marks it as read)", rules, StringComparison.Ordinal);
+        Assert.Contains("Forwarding inside the organization: To my team.", rules, StringComparison.Ordinal);
+        Assert.DoesNotContain("Off", rules, StringComparison.Ordinal);
+        Assert.Contains("PDF Helper (Mail.Read; unverified publisher)", items["Account|Apps the user consented to"].Details, StringComparison.Ordinal);
+        Assert.Contains("XX, Faraway on ", items["Account|Sign-ins from new countries (last 7 days)"].Details, StringComparison.Ordinal);
+        Assert.Contains("(OfficeHome, 203.0.113.9)", items["Account|Sign-ins from new countries (last 7 days)"].Details, StringComparison.Ordinal);
+        Assert.Contains(tenant.Graph.Requests, r => r.Url.Contains("createdDateTime ge 2026-11-12T12:00:00Z and status/errorCode eq 0", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -186,6 +209,20 @@ public class UserCheckServiceTests
         Assert.StartsWith("Not licensed", items["Account|Failed sign-ins (last 7 days)"].Details, StringComparison.Ordinal);
         // A user who was never risky is not in the risky users list.
         Assert.Equal("Pass", items["Account|User risk"].Result);
+    }
+
+    [Theory]
+    [InlineData("Insufficient privileges to complete the operation.", "Missing permission")]
+    [InlineData("Tenant is not licensed for Identity Protection (AadPremiumP2)", "Not licensed")]
+    public async Task User_risk_that_cannot_be_read_is_not_applicable_and_never_a_pass(string error, string expected)
+    {
+        var tenant = new Tenant();
+        tenant.Graph.On(r => r.Url.Contains("riskyUsers/u1", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.Forbidden, error));
+
+        var risk = ByName(await tenant.CheckAsync())["Account|User risk"];
+
+        Assert.Equal("n/a", risk.Result);
+        Assert.StartsWith(expected, risk.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -244,9 +281,14 @@ public class UserCheckServiceTests
         var result = await entraOnly.CheckAsync();
 
         Assert.Equal(new[] { "Account" }, result.Items.Select(i => i.Area).Distinct());
-        Assert.Equal(new[] { "Sign-in allowed", "Licence assignment", "Failed directory changes (last 30 days)" }, result.Items.Select(i => i.Check));
+        Assert.Equal(new[]
+        {
+            "Sign-in allowed", "Licence assignment", "Failed directory changes (last 30 days)", "Admin roles",
+            "Password and sign-in method changes (last 30 days)", "Apps the user consented to"
+        }, result.Items.Select(i => i.Check));
         Assert.DoesNotContain(entraOnly.Graph.Requests, r => r.Url.Contains("managedDevices", StringComparison.Ordinal)
-            || r.Url.Contains("signIns", StringComparison.Ordinal) || r.Url.Contains("messageTraces", StringComparison.Ordinal));
+            || r.Url.Contains("signIns", StringComparison.Ordinal) || r.Url.Contains("messageTraces", StringComparison.Ordinal)
+            || r.Url.Contains("messageRules", StringComparison.Ordinal) || r.Url.Contains("roleEligibilitySchedules", StringComparison.Ordinal));
 
         var intuneOnly = new Tenant { UsedProducts = new List<string> { Products.Intune } };
         var devices = (await intuneOnly.CheckAsync()).Items.Where(i => i.Area == "LAPTOP-1").Select(i => i.Check).ToList();
@@ -254,6 +296,29 @@ public class UserCheckServiceTests
         Assert.DoesNotContain("Defender for Endpoint", devices);
         Assert.DoesNotContain("Defender alerts", devices);
         Assert.DoesNotContain(devices, d => d.StartsWith("Failed sign-ins", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Edge_cases_of_the_access_checks()
+    {
+        var tenant = new Tenant();
+        tenant.Graph.On(r => r.Url.Contains("messageRules", StringComparison.Ordinal), _ => FakeGraph.Error(HttpStatusCode.NotFound, "MailboxNotEnabledForRESTAPI"));
+        tenant.Answers["auditLogs/signIns"] = V("""{"status":{"errorCode":0},"createdDateTime":"2026-12-11T03:00:00Z","location":{"countryOrRegion":"PL"}}""");
+        tenant.Answers["roleEligibilitySchedules"] = V("""{"principalId":"u1","roleDefinitionId":"fe930be7-5e62-47db-91af-98c3a49a38b1"}""");
+        tenant.Answers["roleManagement/directory/roleAssignments"] = V("""{"principalId":"u1","roleDefinitionId":"custom-1"}""");
+        tenant.Answers["roleDefinitions"] = V("""{"id":"custom-1","displayName":"Report Reader Plus"}""");
+        tenant.Answers["oauth2PermissionGrants"] = V("""{"clientId":"c1","scope":"User.Read openid"}""");
+        tenant.Answers["servicePrincipals/c1"] = """{"displayName":"Zoom","verifiedPublisher":{"verifiedPublisherId":"123"}}""";
+
+        var items = ByName(await tenant.CheckAsync());
+
+        Assert.Equal("n/a", items["Account|Suspicious inbox rules"].Result);
+        Assert.Contains("no Exchange Online mailbox", items["Account|Suspicious inbox rules"].Details, StringComparison.Ordinal);
+        Assert.Contains("no earlier sign-in history", items["Account|Sign-ins from new countries (last 7 days)"].Details, StringComparison.Ordinal);
+        var roles = items["Account|Admin roles"];
+        Assert.Equal("Issue", roles.Result);
+        Assert.Contains("User Administrator (eligible in PIM)", roles.Details, StringComparison.Ordinal);
+        Assert.Equal("1 app, none with access to mail, files or chats: Zoom.", items["Account|Apps the user consented to"].Details);
     }
 
     [Fact]
