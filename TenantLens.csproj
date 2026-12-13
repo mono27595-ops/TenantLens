@@ -26,8 +26,9 @@
     <!-- Shows trimming warnings in every build, not only in build.ps1. It also makes every build restore the trimming
          tools package, so normal and trimmed builds share one lock file. -->
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-    <!-- The test project and its results are not part of the app. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;TestResults\**</DefaultItemExcludes>
+    <!-- The test project, its results and the docs are not part of the app. Without docs here, the build packs
+         the README images into the .exe. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;TestResults\**;docs\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\Logo.png" CopyToOutputDirectory="PreserveNewest" />
