@@ -73,11 +73,11 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 
 | API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Health check | User checker |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Microsoft Graph | `User.Read.All` | ✔ |  | ✔ | Inactive users |  | ✔ | ✔ |
-| Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | Empty groups |  | ✔ | ✔ |
+| Microsoft Graph | `User.Read.All` | ✔ |  | ✔ | ✔ |  | ✔ | ✔ |
+| Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | Microsoft Graph | `Directory.Read.All` |  |  | ✔ |  |  |  |  |
-| Microsoft Graph | `Device.Read.All` |  |  |  | Inactive Entra devices |  | ✔ |  |
-| Microsoft Graph | `AuditLog.Read.All` |  |  |  | Inactive users |  | ✔ | ✔ |
+| Microsoft Graph | `Device.Read.All` |  |  |  | ✔ |  | ✔ |  |
+| Microsoft Graph | `AuditLog.Read.All` |  |  |  | ✔ |  | ✔ | ✔ |
 | Microsoft Graph | `Application.Read.All` |  |  |  |  |  | ✔ | ✔ |
 | Microsoft Graph | `DelegatedPermissionGrant.Read.All` |  |  |  |  |  | ✔ | ✔ |
 | Microsoft Graph | `Policy.Read.All` |  |  |  |  |  | ✔ |  |
@@ -96,7 +96,7 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 | Microsoft Graph | `DeviceManagementConfiguration.Read.All` |  | ✔ |  |  |  | ✔ | ✔ |
 | Microsoft Graph | `DeviceManagementScripts.Read.All` |  | ✔ |  |  |  |  |  |
 | Microsoft Graph | `DeviceManagementServiceConfig.Read.All` |  | ✔ |  |  |  | ✔ |  |
-| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  | Inactive Intune devices |  | ✔ | ✔ |
+| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  | ✔ |  | ✔ | ✔ |
 | Microsoft Graph | `BitlockerKey.ReadBasic.All` |  |  |  |  |  | ✔ |  |
 | Microsoft Graph | `DeviceLocalCredential.ReadBasic.All` |  |  |  |  |  | ✔ |  |
 | Microsoft Graph | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
@@ -104,9 +104,9 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 | Microsoft Graph | `SharePointTenantSettings.Read.All` |  |  |  |  |  | ✔ |  |
 | Microsoft Graph | `ExchangeMessageTrace.Read.All` |  |  |  |  |  |  | ✔ |
 | Microsoft Graph | `MailboxSettings.Read` |  |  |  |  |  |  | ✔ |
-| Microsoft Graph | `ThreatSubmission.Read.All` |  |  |  |  | Reported emails |  |  |
-| Microsoft Graph | `ConsentRequest.Read.All` |  |  |  |  | App consent |  |  |
-| Microsoft Graph | `EntitlementManagement.Read.All` |  |  |  |  | Access packages |  |  |
+| Microsoft Graph | `ThreatSubmission.Read.All` |  |  |  |  | ✔ |  |  |
+| Microsoft Graph | `ConsentRequest.Read.All` |  |  |  |  | ✔ |  |  |
+| Microsoft Graph | `EntitlementManagement.Read.All` |  |  |  |  | ✔ |  |  |
 | Microsoft Graph | `SecurityIncident.Read.All` |  |  |  |  |  | ✔ | ✔ |
 | Microsoft Graph | `SecurityAlert.Read.All` |  |  |  |  |  |  | ✔ |
 | Microsoft Graph | `SecurityIdentitiesSensors.Read.All` |  |  |  |  |  | ✔ |  |
@@ -115,8 +115,6 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 | WindowsDefenderATP | `Vulnerability.Read.All` |  |  |  |  |  | ✔ | ✔ |
 | WindowsDefenderATP | `Alert.Read.All` |  |  |  |  |  |  | ✔ |
 | WindowsDefenderATP | `SecurityRecommendation.Read.All` |  |  |  |  |  | ✔ |  |
-
-In the Cleanup report and User requests columns, each option needs only the permissions marked with its name.
 
 Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant. PIM role activation requests are not read: Microsoft allows that only with a ReadWrite permission.
 

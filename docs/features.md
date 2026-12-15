@@ -443,11 +443,11 @@ Sign-in logs need a Microsoft Entra ID P1 licence; without it, those checks show
 
 The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-add-the-permissions). This is what Tenant Lens reads with each one. All are read-only.
 
-- **`User.Read.All`**: Users: email addresses and aliases, when each account was created, whether it is enabled, licences and sync errors.
-- **`Group.Read.All`**: Groups, their members and owners, nested groups, dynamic groups and group licensing errors.
+- **`User.Read.All`**: Users: email addresses and aliases, when each account was created, whether it is enabled, licences and sync errors. In the Cleanup report, only the inactive users option needs it.
+- **`Group.Read.All`**: Groups, their members and owners, nested groups, dynamic groups and group licensing errors. In the Cleanup report, only the empty groups option needs it.
 - **`Directory.Read.All`**: The groups a person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All`.
-- **`Device.Read.All`**: Entra devices and their last sign-in date.
-- **`AuditLog.Read.All`**: Last sign-in dates and MFA registration (Entra ID P1), sign-in logs, password and MFA changes, and apps given new credentials. It can read all sign-in and audit logs.
+- **`Device.Read.All`**: Entra devices and their last sign-in date. In the Cleanup report, only the inactive Entra devices option needs it.
+- **`AuditLog.Read.All`**: Last sign-in dates and MFA registration (Entra ID P1), sign-in logs, password and MFA changes, and apps given new credentials. It can read all sign-in and audit logs. In the Cleanup report, only the inactive users option needs it.
 - **`Application.Read.All`**: App registrations and enterprise apps: expiring secrets and certificates, SAML certificates, high-privilege apps, owners and publishers.
 - **`DelegatedPermissionGrant.Read.All`**: Consent given to apps, by admins and by users.
 - **`Policy.Read.All`**: Conditional Access, security defaults, and guest, consent and cross-tenant access settings.
@@ -466,7 +466,7 @@ The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-
 - **`DeviceManagementConfiguration.Read.All`**: Configuration profiles, settings catalog, administrative templates, endpoint security and compliance policies, with their assignments and status on devices.
 - **`DeviceManagementScripts.Read.All`**: PowerShell and shell scripts, remediations and custom attributes, with their assignments and contents.
 - **`DeviceManagementServiceConfig.Read.All`**: Autopilot and enrollment profiles, terms and conditions, Apple tokens and Intune connectors.
-- **`DeviceManagementManagedDevices.Read.All`**: Intune devices: last check-in, compliance, encryption and Defender antivirus state.
+- **`DeviceManagementManagedDevices.Read.All`**: Intune devices: last check-in, compliance, encryption and Defender antivirus state. In the Cleanup report, only the inactive Intune devices option needs it.
 - **`BitlockerKey.ReadBasic.All`**: Whether BitLocker recovery keys are stored in Entra ID: key IDs only, never the keys.
 - **`DeviceLocalCredential.ReadBasic.All`**: Windows LAPS coverage: device IDs only, never the passwords.
 - **`Sites.Read.All`**: Every site, its document libraries, folders and files, and the permissions on each.
@@ -474,9 +474,9 @@ The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-
 - **`SharePointTenantSettings.Read.All`**: The tenant sharing level.
 - **`ExchangeMessageTrace.Read.All`**: Message trace: senders, recipients, subjects and delivery status, not message content. Needs the setup step below.
 - **`MailboxSettings.Read`**: Inbox rules and mailbox settings such as automatic replies, not mail.
-- **`ThreatSubmission.Read.All`**: Emails users reported with the Report button: subject, sender, recipient, category and verdict, not the content.
-- **`ConsentRequest.Read.All`**: Requests from users to approve an app, with the user's reason. They exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is on.
-- **`EntitlementManagement.Read.All`**: Access package requests and their justifications. It can also read every catalog, access package and assignment.
+- **`ThreatSubmission.Read.All`**: Emails users reported with the Report button: subject, sender, recipient, category and verdict, not the content. In User requests, only the reported emails option needs it.
+- **`ConsentRequest.Read.All`**: Requests from users to approve an app, with the user's reason. They exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is on. In User requests, only the app consent option needs it.
+- **`EntitlementManagement.Read.All`**: Access package requests and their justifications. It can also read every catalog, access package and assignment. In User requests, only the access packages option needs it.
 - **`SecurityIncident.Read.All`**: Open Defender XDR incidents.
 - **`SecurityAlert.Read.All`**: The alerts in each incident, to find the user.
 - **`SecurityIdentitiesSensors.Read.All`**: Defender for Identity sensor health.
