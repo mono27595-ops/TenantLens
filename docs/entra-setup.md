@@ -62,52 +62,61 @@ In the app registration, go to **Certificates & secrets > Certificates > Upload 
 
 ## 4. Add the permissions
 
-Tenant Lens lists the permissions for the products your tenant uses when it first starts, and again when you change the products in Settings. That list is the shortest one for your tenant; the table below lists every permission and why it is needed.
+Tenant Lens lists the permissions for the products your tenant uses when it first starts, and again when you change the products in Settings. That list is the shortest one for your tenant; the table below lists every permission for each tab.
 
 1. Go to **API permissions > Add a permission** and add the permissions below as **Application permissions**, only for the tabs you use. For the **WindowsDefenderATP** API, choose **APIs my organization uses** and search for it.
 2. Select **Grant admin consent**. Each row should show a green "Granted" status.
 
-Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Health check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need. On the Cleanup report tab, each option needs only its own permissions.
+Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Health check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need.
 
-| API | Permission | Tabs | What Tenant Lens reads with it |
-| --- | --- | --- | --- |
-| Microsoft Graph | `User.Read.All` | Email hunt, SharePoint access, Cleanup report (inactive users), Health check, User checker | Users: email addresses and aliases, when each account was created and whether it is enabled, licences and sync errors |
-| Microsoft Graph | `Group.Read.All` | Email hunt, Intune assignments, SharePoint access, Cleanup report (empty groups), Health check, User checker | Groups, their members and owners, nested groups, dynamic groups and group licensing errors |
-| Microsoft Graph | `Directory.Read.All` | SharePoint access | The groups a person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All` |
-| Microsoft Graph | `Device.Read.All` | Cleanup report (inactive Entra devices), Health check | Entra devices and their last sign-in date |
-| Microsoft Graph | `AuditLog.Read.All` | Cleanup report (inactive users), Health check, User checker | Last sign-in dates and MFA registration (Entra ID P1), sign-in logs, password and MFA changes, and apps given new credentials. It can read all sign-in and audit logs |
-| Microsoft Graph | `Application.Read.All` | Health check, User checker | App registrations and enterprise apps: expiring secrets and certificates, SAML certificates, high-privilege apps, owners and publishers |
-| Microsoft Graph | `DelegatedPermissionGrant.Read.All` | Health check, User checker | Consent given to apps, by admins and by users |
-| Microsoft Graph | `Policy.Read.All` | Health check | Conditional Access, security defaults, guest, consent and cross-tenant access settings |
-| Microsoft Graph | `RoleManagement.Read.Directory` | Health check, User checker | Admin roles and their holders, also through groups, and PIM |
-| Microsoft Graph | `Organization.Read.All`, `OnPremDirectorySynchronization.Read.All` | Health check | Organization profile and contacts, directory sync and password hash sync |
-| Microsoft Graph | `Domain.Read.All` | Health check, User checker | Domains and their email DNS records, and which inbox rules forward outside the organization |
-| Microsoft Graph | `LicenseAssignment.Read.All`, `ServiceHealth.Read.All`, `ServiceMessage.Read.All` | Health check | Licences and subscriptions, service health and Message center |
-| Microsoft Graph | `SecurityEvents.Read.All`, `DirectoryRecommendations.Read.All` | Health check | Secure Score with its improvement actions, and Entra ID recommendations |
-| Microsoft Graph | `IdentityRiskyUser.Read.All` | Health check, User checker | Risky users (Entra ID P2) |
-| Microsoft Graph | `IdentityRiskyServicePrincipal.Read.All` | Health check | Risky service principals (Workload ID Premium) |
-| Microsoft Graph | `DeviceManagementApps.Read.All` | Intune assignments, Health check, User checker | Intune apps, app configuration and protection policies, eBooks and policy sets, with their assignments; app install status |
-| Microsoft Graph | `DeviceManagementConfiguration.Read.All` | Intune assignments, Health check, User checker | Configuration profiles, settings catalog, endpoint security and compliance policies, with their assignments and status on devices |
-| Microsoft Graph | `DeviceManagementScripts.Read.All` | Intune assignments | Scripts and remediations, with their assignments and contents |
-| Microsoft Graph | `DeviceManagementServiceConfig.Read.All` | Intune assignments, Health check | Autopilot and enrollment profiles, Apple tokens and Intune connectors |
-| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` | Cleanup report (inactive Intune devices), Health check, User checker | Intune devices: last check-in, compliance, encryption and Defender antivirus state |
-| Microsoft Graph | `BitlockerKey.ReadBasic.All`, `DeviceLocalCredential.ReadBasic.All` | Health check | Whether BitLocker keys and Windows LAPS passwords are backed up: key and device IDs only, never the keys or passwords |
-| Microsoft Graph | `Sites.Read.All` | SharePoint access | Every site, its libraries, folders and files, and the permissions on each |
-| SharePoint | `Sites.Read.All` | SharePoint access | Site admins and members of SharePoint groups, which Microsoft Graph does not provide |
-| Microsoft Graph | `SharePointTenantSettings.Read.All` | Health check | Tenant sharing level |
-| Microsoft Graph | `ExchangeMessageTrace.Read.All` | User checker | Message trace: senders, recipients, subjects and delivery status, not message content. Needs the setup step below |
-| Microsoft Graph | `MailboxSettings.Read` | User checker | Inbox rules and mailbox settings such as automatic replies, not mail |
-| Microsoft Graph | `ThreatSubmission.Read.All` | User requests | Emails users reported: subject, sender, recipient, category and verdict, not the content |
-| Microsoft Graph | `ConsentRequest.Read.All` | User requests | Requests from users to approve an app, with their reason. They exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is on |
-| Microsoft Graph | `EntitlementManagement.Read.All` | User requests | Access package requests and justifications. It can also read every catalog, access package and assignment |
-| Microsoft Graph | `SecurityIncident.Read.All` | Health check, User checker | Open Defender XDR incidents |
-| Microsoft Graph | `SecurityAlert.Read.All` | User checker | The alerts in each incident, to find the user |
-| Microsoft Graph | `SecurityIdentitiesSensors.Read.All` | Health check | Defender for Identity sensor health |
-| Microsoft Graph | `eDiscovery.Read.All` | User checker | eDiscovery holds. It can also read cases, searches and results |
-| WindowsDefenderATP | `Machine.Read.All` | Health check, User checker | Devices in Defender for Endpoint: onboarding, sensors and isolation |
-| WindowsDefenderATP | `Vulnerability.Read.All` | Health check, User checker | Vulnerabilities with known exploits |
-| WindowsDefenderATP | `Alert.Read.All` | User checker | Open alerts on the user's devices |
-| WindowsDefenderATP | `SecurityRecommendation.Read.All` | Health check | Defender security recommendations |
+[Features](features.md#why-each-permission-is-needed) explains why each permission is needed.
+
+| API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Health check | User checker |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Microsoft Graph | `User.Read.All` | ✔ |  | ✔ | Inactive users |  | ✔ | ✔ |
+| Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | Empty groups |  | ✔ | ✔ |
+| Microsoft Graph | `Directory.Read.All` |  |  | ✔ |  |  |  |  |
+| Microsoft Graph | `Device.Read.All` |  |  |  | Inactive Entra devices |  | ✔ |  |
+| Microsoft Graph | `AuditLog.Read.All` |  |  |  | Inactive users |  | ✔ | ✔ |
+| Microsoft Graph | `Application.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DelegatedPermissionGrant.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `Policy.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `RoleManagement.Read.Directory` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `Organization.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `OnPremDirectorySynchronization.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `Domain.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `LicenseAssignment.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ServiceHealth.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ServiceMessage.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `SecurityEvents.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DirectoryRecommendations.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `IdentityRiskyUser.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `IdentityRiskyServicePrincipal.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceManagementApps.Read.All` |  | ✔ |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DeviceManagementConfiguration.Read.All` |  | ✔ |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DeviceManagementScripts.Read.All` |  | ✔ |  |  |  |  |  |
+| Microsoft Graph | `DeviceManagementServiceConfig.Read.All` |  | ✔ |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  | Inactive Intune devices |  | ✔ | ✔ |
+| Microsoft Graph | `BitlockerKey.ReadBasic.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceLocalCredential.ReadBasic.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
+| SharePoint | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
+| Microsoft Graph | `SharePointTenantSettings.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ExchangeMessageTrace.Read.All` |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `MailboxSettings.Read` |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `ThreatSubmission.Read.All` |  |  |  |  | Reported emails |  |  |
+| Microsoft Graph | `ConsentRequest.Read.All` |  |  |  |  | App consent |  |  |
+| Microsoft Graph | `EntitlementManagement.Read.All` |  |  |  |  | Access packages |  |  |
+| Microsoft Graph | `SecurityIncident.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `SecurityAlert.Read.All` |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `SecurityIdentitiesSensors.Read.All` |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `eDiscovery.Read.All` |  |  |  |  |  |  | ✔ |
+| WindowsDefenderATP | `Machine.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| WindowsDefenderATP | `Vulnerability.Read.All` |  |  |  |  |  | ✔ | ✔ |
+| WindowsDefenderATP | `Alert.Read.All` |  |  |  |  |  |  | ✔ |
+| WindowsDefenderATP | `SecurityRecommendation.Read.All` |  |  |  |  |  | ✔ |  |
+
+In the Cleanup report and User requests columns, each option needs only the permissions marked with its name.
 
 Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant. PIM role activation requests are not read: Microsoft allows that only with a ReadWrite permission.
 
