@@ -309,7 +309,7 @@ Checks settings and objects across the tenant and lists each check as **Pass**, 
 - **Issue:** something needs attention. Details names what was found, with up to five examples.
 - **n/a:** the feature is not used (for example no Apple devices), or the check cannot run. Details says why: **Missing permission:** names the permission to add to the app registration, **Not licensed:** means the tenant lacks the licence (turn the product off in Settings), and **Not set up in this tenant** names a one-time setup step. Hover over a result to see the permission the check needs.
 
-Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#health-check-permissions)). The health check only reads; it never changes anything.
+Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#4-add-the-permissions)). The health check only reads; it never changes anything.
 
 ### Checks
 

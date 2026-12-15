@@ -37,8 +37,7 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 ## Prerequisites
 
 - Windows 10 1809 or later (x64)
-- A certificate whose key is protected, either by Windows Hello or by a TPM 2.0 chip. A TPM is not required, but it is recommended, and the setup guide creates a TPM certificate (check the TPM with `tpm.msc`)
-- Windows Hello (PIN, face or fingerprint) set up for the Windows account that runs Tenant Lens, in **Settings > Accounts > Sign-in options**. Anyone signed in as that account can use the certificate, so the account must be protected by Windows Hello
+- Windows Hello (PIN, face or fingerprint) set up for the Windows account that runs Tenant Lens, in **Settings > Accounts > Sign-in options**
 - .NET 10 Runtime (x64):
 
   Download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe)

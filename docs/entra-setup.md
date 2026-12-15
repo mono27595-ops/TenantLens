@@ -5,22 +5,7 @@ How to prepare a Microsoft Entra ID tenant for Tenant Lens, with the risk kept a
 No user signs in to Tenant Lens. It signs in as the app itself, with a certificate and **application** permissions, and reads the tenant through Microsoft Graph and SharePoint. It needs no client secret and no redirect URI. Never create a client secret.
 
 > [!WARNING]
-> Whoever can use the certificate's private key can read everything the app registration's permissions allow, across the whole tenant, without signing in as a user. MFA, Conditional Access for users and app assignment do not apply to it.
->
-> Tenant Lens uses only a certificate whose key is protected ([step 2](#2-create-the-certificate)): kept in the PC's TPM chip, which it never leaves, or kept by Windows Hello, which asks for your PIN, face or fingerprint before each use. A TPM key can be used by programs running as your Windows account on this PC: protect that account with Windows Hello, and lock the PC when you leave it.
->
-> What that is depends on the tabs you set up in [step 4](#4-add-the-permissions):
->
-> - **Email hunt:** every user's profile, and every group with its members and conversations.
-> - **Intune assignments:** every group, and every Intune app, policy, profile and script, including the contents of scripts.
-> - **SharePoint access:** every user, group and other directory object, and every file on every SharePoint site and OneDrive. Tenant Lens reads only permissions, not file contents, but these permissions allow both.
-> - **Cleanup report:** every user, group and Entra device, every device managed by Intune with its hardware details, and, for inactive users, **all sign-in and audit logs** of the tenant. Tenant Lens reads only each user's last sign-in date, but `AuditLog.Read.All` allows reading every log.
->
-> - **User requests:** every app consent request with the user's reason, the emails users reported (subject, sender and recipient, not the content), and every access package request.
->
-> - **Health check:** with all its permissions, the settings of most of the tenant, and Defender incidents and vulnerabilities. It never reads BitLocker keys or LAPS passwords.
->
-> Adding only the permissions for the tabs you use limits what a misused certificate can read.
+> The certificate lets Tenant Lens read everything its permissions allow, across the whole tenant, without a user sign-in, MFA or Conditional Access. Its key cannot be copied off the PC, but programs running as your Windows account can use it, so protect the account with Windows Hello and lock the PC when you leave it. Add only the permissions for the tabs you use.
 
 Menu names in the admin centers can change slightly over time.
 
@@ -42,12 +27,12 @@ No other settings are needed. Without a redirect URI, nobody can sign in to the 
 
 ## 2. Create the certificate
 
-Tenant Lens accepts only a certificate in your Windows certificate store whose private key is protected, in one of two ways:
+Tenant Lens uses a certificate from your Windows certificate store whose key is protected:
 
-- **Key in the TPM (recommended):** the key is created inside the PC's TPM 2.0 chip and can never leave it, so there is no file to steal and no password to type. The steps below create one.
-- **Key protected by Windows Hello:** the key is kept by the Windows Hello key provider, which asks for your PIN, face or fingerprint each time the key is used, also on a PC without a TPM. Such certificates are usually issued by your organization, for example through Windows Hello for Business. Tenant Lens lists them as **Windows Hello**; this guide does not cover creating them.
+- **Key in the TPM (recommended):** the key is created inside the PC's TPM 2.0 chip and never leaves it. The steps below create one.
+- **Key protected by Windows Hello:** Windows asks for your PIN, face or fingerprint each time the key is used, also on a PC without a TPM. Such certificates usually come from your organization, for example through Windows Hello for Business.
 
-Certificates with other keys, such as `.pfx` files or keys kept in software without Windows Hello, are not accepted.
+Other certificates, such as `.pfx` files, are not accepted.
 
 ### Create a certificate with its key in the TPM
 
@@ -66,17 +51,6 @@ Export-Certificate -Cert $cert -FilePath "$folder\TenantLens.cer" | Out-Null
 $cert.Thumbprint
 ```
 
-What the command does, and why:
-
-| Part | Why |
-| --- | --- |
-| `-CertStoreLocation Cert:\CurrentUser\My` | The certificate belongs to your Windows account only, not to every account on the PC |
-| `-Provider "Microsoft Platform Crypto Provider"` | The key is created inside the TPM. If the PC has no usable TPM, the command fails instead of creating a weaker key |
-| `-KeyExportPolicy NonExportable` | Windows refuses to export the key, so it cannot be copied to a file |
-| `-KeyUsage DigitalSignature` and the `-TextExtension` (Client Authentication) | The certificate can only sign in to services, not encrypt data or act as a website or code-signing certificate |
-| `-NotAfter (Get-Date).AddMonths(12)` | The certificate expires after 12 months, so a forgotten one stops working |
-| `Export-Certificate` | Saves only the public part, `TenantLens.cer`, for the upload in step 3. It is not secret |
-
 - The certificate stays in your Windows certificate store (**Current User > Personal**), with its key in the TPM. Tenant Lens lists it as **key in TPM**.
 - The last line shows the certificate's thumbprint. Entra and Tenant Lens show it too, so you can tell certificates apart.
 
@@ -88,91 +62,54 @@ In the app registration, go to **Certificates & secrets > Certificates > Upload 
 
 ## 4. Add the permissions
 
-Tenant Lens lists the permissions for the products your tenant uses when it first starts, and again when you change the products in Settings. That list is the shortest one for your tenant; the tables below list every permission and why it is needed.
+Tenant Lens lists the permissions for the products your tenant uses when it first starts, and again when you change the products in Settings. That list is the shortest one for your tenant; the table below lists every permission and why it is needed.
 
-1. Go to **API permissions > Add a permission** and add these as **Application permissions** for the tabs you will use:
+1. Go to **API permissions > Add a permission** and add the permissions below as **Application permissions**, only for the tabs you use. For the **WindowsDefenderATP** API, choose **APIs my organization uses** and search for it.
+2. Select **Grant admin consent**. Each row should show a green "Granted" status.
 
-   | API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report |
-   | --- | --- | :---: | :---: | :---: | :---: |
-   | Microsoft Graph | `User.Read.All` | ✔ | | ✔ | Inactive users |
-   | Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | Empty groups |
-   | Microsoft Graph | `Directory.Read.All` | | | ✔ | |
-   | Microsoft Graph | `AuditLog.Read.All` | | | | Inactive users |
-   | Microsoft Graph | `Device.Read.All` | | | | Inactive Entra devices |
-   | Microsoft Graph | `DeviceManagementManagedDevices.Read.All` | | | | Inactive Intune devices |
-   | Microsoft Graph | `DeviceManagementApps.Read.All` | | ✔ | | |
-   | Microsoft Graph | `DeviceManagementConfiguration.Read.All` | | ✔ | | |
-   | Microsoft Graph | `DeviceManagementScripts.Read.All` | | ✔ | | |
-   | Microsoft Graph | `DeviceManagementServiceConfig.Read.All` | | ✔ | | |
-   | Microsoft Graph | `Sites.Read.All` | | | ✔ | |
-   | SharePoint | `Sites.Read.All` | | | ✔ | |
+Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Health check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need. On the Cleanup report tab, each option needs only its own permissions.
 
-   On the Cleanup report tab, each option needs only the permissions in its own column, so add only those for the options you use.
+| API | Permission | Tabs | What Tenant Lens reads with it |
+| --- | --- | --- | --- |
+| Microsoft Graph | `User.Read.All` | Email hunt, SharePoint access, Cleanup report (inactive users), Health check, User checker | Users: email addresses and aliases, when each account was created and whether it is enabled, licences and sync errors |
+| Microsoft Graph | `Group.Read.All` | Email hunt, Intune assignments, SharePoint access, Cleanup report (empty groups), Health check, User checker | Groups, their members and owners, nested groups, dynamic groups and group licensing errors |
+| Microsoft Graph | `Directory.Read.All` | SharePoint access | The groups a person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All` |
+| Microsoft Graph | `Device.Read.All` | Cleanup report (inactive Entra devices), Health check | Entra devices and their last sign-in date |
+| Microsoft Graph | `AuditLog.Read.All` | Cleanup report (inactive users), Health check, User checker | Last sign-in dates and MFA registration (Entra ID P1), sign-in logs, password and MFA changes, and apps given new credentials. It can read all sign-in and audit logs |
+| Microsoft Graph | `Application.Read.All` | Health check, User checker | App registrations and enterprise apps: expiring secrets and certificates, SAML certificates, high-privilege apps, owners and publishers |
+| Microsoft Graph | `DelegatedPermissionGrant.Read.All` | Health check, User checker | Consent given to apps, by admins and by users |
+| Microsoft Graph | `Policy.Read.All` | Health check | Conditional Access, security defaults, guest, consent and cross-tenant access settings |
+| Microsoft Graph | `RoleManagement.Read.Directory` | Health check, User checker | Admin roles and their holders, also through groups, and PIM |
+| Microsoft Graph | `Organization.Read.All`, `OnPremDirectorySynchronization.Read.All` | Health check | Organization profile and contacts, directory sync and password hash sync |
+| Microsoft Graph | `Domain.Read.All` | Health check, User checker | Domains and their email DNS records, and which inbox rules forward outside the organization |
+| Microsoft Graph | `LicenseAssignment.Read.All`, `ServiceHealth.Read.All`, `ServiceMessage.Read.All` | Health check | Licences and subscriptions, service health and Message center |
+| Microsoft Graph | `SecurityEvents.Read.All`, `DirectoryRecommendations.Read.All` | Health check | Secure Score with its improvement actions, and Entra ID recommendations |
+| Microsoft Graph | `IdentityRiskyUser.Read.All` | Health check, User checker | Risky users (Entra ID P2) |
+| Microsoft Graph | `IdentityRiskyServicePrincipal.Read.All` | Health check | Risky service principals (Workload ID Premium) |
+| Microsoft Graph | `DeviceManagementApps.Read.All` | Intune assignments, Health check, User checker | Intune apps, app configuration and protection policies, eBooks and policy sets, with their assignments; app install status |
+| Microsoft Graph | `DeviceManagementConfiguration.Read.All` | Intune assignments, Health check, User checker | Configuration profiles, settings catalog, endpoint security and compliance policies, with their assignments and status on devices |
+| Microsoft Graph | `DeviceManagementScripts.Read.All` | Intune assignments | Scripts and remediations, with their assignments and contents |
+| Microsoft Graph | `DeviceManagementServiceConfig.Read.All` | Intune assignments, Health check | Autopilot and enrollment profiles, Apple tokens and Intune connectors |
+| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` | Cleanup report (inactive Intune devices), Health check, User checker | Intune devices: last check-in, compliance, encryption and Defender antivirus state |
+| Microsoft Graph | `BitlockerKey.ReadBasic.All`, `DeviceLocalCredential.ReadBasic.All` | Health check | Whether BitLocker keys and Windows LAPS passwords are backed up: key and device IDs only, never the keys or passwords |
+| Microsoft Graph | `Sites.Read.All` | SharePoint access | Every site, its libraries, folders and files, and the permissions on each |
+| SharePoint | `Sites.Read.All` | SharePoint access | Site admins and members of SharePoint groups, which Microsoft Graph does not provide |
+| Microsoft Graph | `SharePointTenantSettings.Read.All` | Health check | Tenant sharing level |
+| Microsoft Graph | `ExchangeMessageTrace.Read.All` | User checker | Message trace: senders, recipients, subjects and delivery status, not message content. Needs the setup step below |
+| Microsoft Graph | `MailboxSettings.Read` | User checker | Inbox rules and mailbox settings such as automatic replies, not mail |
+| Microsoft Graph | `ThreatSubmission.Read.All` | User requests | Emails users reported: subject, sender, recipient, category and verdict, not the content |
+| Microsoft Graph | `ConsentRequest.Read.All` | User requests | Requests from users to approve an app, with their reason. They exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is on |
+| Microsoft Graph | `EntitlementManagement.Read.All` | User requests | Access package requests and justifications. It can also read every catalog, access package and assignment |
+| Microsoft Graph | `SecurityIncident.Read.All` | Health check, User checker | Open Defender XDR incidents |
+| Microsoft Graph | `SecurityAlert.Read.All` | User checker | The alerts in each incident, to find the user |
+| Microsoft Graph | `SecurityIdentitiesSensors.Read.All` | Health check | Defender for Identity sensor health |
+| Microsoft Graph | `eDiscovery.Read.All` | User checker | eDiscovery holds. It can also read cases, searches and results |
+| WindowsDefenderATP | `Machine.Read.All` | Health check, User checker | Devices in Defender for Endpoint: onboarding, sensors and isolation |
+| WindowsDefenderATP | `Vulnerability.Read.All` | Health check, User checker | Vulnerabilities with known exploits |
+| WindowsDefenderATP | `Alert.Read.All` | User checker | Open alerts on the user's devices |
+| WindowsDefenderATP | `SecurityRecommendation.Read.All` | Health check | Defender security recommendations |
 
-2. Remove any **Delegated** permissions. Tenant Lens no longer uses them.
-3. Select **Grant admin consent**. Each row should show a green "Granted" status.
-
-Add only the permissions for the tabs you need, and never one that contains `Write`. All of them are read-only: Tenant Lens never changes anything in the tenant.
-
-### Why each permission is needed
-
-| Permission | What Tenant Lens reads with it |
-| --- | --- |
-| Graph `User.Read.All` | **Email hunt:** finds users whose email address, alias (`proxyAddresses`, `otherMails`) or UPN is the searched address. **SharePoint access:** finds the person by UPN, email address or object ID. **Cleanup report:** lists every user, with when the account was created and whether it is enabled. |
-| Graph `Group.Read.All` | **Email hunt:** finds groups whose email address or alias is the searched address. **Intune assignments:** finds the group by name or object ID, and suggests similar names when none matches. **SharePoint access:** reads which groups each of the person's groups belongs to, to show nested membership. **Cleanup report:** lists every group and whether it has members. |
-| Graph `Directory.Read.All` | **SharePoint access:** lists the groups the person is a member of, directly and through nested groups. With application permissions, Microsoft Graph allows this only with `Directory.Read.All`. |
-| Graph `AuditLog.Read.All` | **Cleanup report:** reads each user's last sign-in date (`signInActivity`). Microsoft Graph returns it only with this permission, together with `User.Read.All`. It also needs a Microsoft Entra ID P1 or P2 licence in the tenant. |
-| Graph `Device.Read.All` | **Cleanup report:** lists every device in Entra ID with its last sign-in date (`approximateLastSignInDateTime`). |
-| Graph `DeviceManagementManagedDevices.Read.All` | **Cleanup report:** lists every device managed by Intune with the date it last checked in (`lastSyncDateTime`). |
-| Graph `DeviceManagementApps.Read.All` | **Intune assignments:** apps, app configuration and app protection policies, iOS provisioning profiles, eBooks and policy sets, with their assignments. |
-| Graph `DeviceManagementConfiguration.Read.All` | **Intune assignments:** configuration profiles, settings catalog, administrative templates, endpoint security, BIOS configuration, compliance policies and Windows update profiles, with their assignments. |
-| Graph `DeviceManagementScripts.Read.All` | **Intune assignments:** PowerShell scripts, remediations, macOS shell scripts and custom attributes, with their assignments. |
-| Graph `DeviceManagementServiceConfig.Read.All` | **Intune assignments:** Autopilot profiles, enrollment configurations, Apple enrollment profiles, terms and conditions and Company Portal branding, with their assignments. |
-| Graph `Sites.Read.All` | **SharePoint access:** lists every site, its document libraries, folders and files, and the permissions on each. |
-| SharePoint `Sites.Read.All` | **SharePoint access:** reads each site's admins and the members of its SharePoint groups. Microsoft Graph does not provide them, so Tenant Lens reads them through the SharePoint API. |
-
-> [!NOTE]
-> Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant.
-
-### Health check permissions
-
-The Health check tab reads many areas of the tenant, so it needs more permissions than the other tabs. Each check needs only its own permissions: a check whose permission is missing shows **n/a** and names the permission. Add only the permissions for the checks you want. All are read-only.
-
-**Microsoft Graph application permissions.** Add them like those in step 4:
-
-| Permission | Health checks |
-| --- | --- |
-| `Application.Read.All` | App secrets and certificates, SAML signing certificates, high-privilege apps, apps without owners, unverified publishers |
-| `DelegatedPermissionGrant.Read.All` | High-privilege apps (delegated consent) |
-| `Policy.Read.All` | MFA required, legacy authentication, phishing-resistant MFA for admins, device code sign-in, risk policies, report-only policies, guest invitations and guest access, app registration and tenant creation by users, cross-tenant access defaults, user consent, admin consent workflow |
-| `RoleManagement.Read.Directory` | Global Administrators, permanent privileged roles, disabled and synced admins, admin roles given to groups (with `Group.Read.All`) |
-| `AuditLog.Read.All` | MFA registration checks, stale users, app credentials added recently. It also allows reading all sign-in and audit logs |
-| `User.Read.All`, `Group.Read.All`, `Device.Read.All` | Sync errors, disabled accounts, stale users and devices, group owners, dynamic groups, group licensing errors |
-| `Organization.Read.All`, `OnPremDirectorySynchronization.Read.All`, `Domain.Read.All` | Directory sync, password hash sync, domains, email DNS records, contacts |
-| `IdentityRiskyUser.Read.All`, `IdentityRiskyServicePrincipal.Read.All` | Risky users and service principals |
-| `DeviceManagementServiceConfig.Read.All`, `DeviceManagementApps.Read.All`, `DeviceManagementConfiguration.Read.All` | Apple tokens, Intune connectors and partners, compliance settings, unassigned policies |
-| `DeviceManagementManagedDevices.Read.All` | Compliance, check-in, BitLocker, Windows 10, duplicates, Autopilot, Defender onboarding |
-| `BitlockerKey.ReadBasic.All` | Recovery keys stored in Entra ID. It reads only key IDs, never the keys |
-| `DeviceLocalCredential.ReadBasic.All` | Windows LAPS coverage. It reads only device IDs, never the passwords |
-| `SecurityIncident.Read.All`, `SecurityEvents.Read.All`, `SecurityIdentitiesSensors.Read.All` | Open incidents, Secure Score and its improvement actions, Defender for Identity sensors |
-| `DirectoryRecommendations.Read.All` | Entra ID recommendations (the list in the Entra admin center under **Overview > Recommendations**) |
-| `SharePointTenantSettings.Read.All` | Tenant sharing level |
-| `LicenseAssignment.Read.All`, `ServiceHealth.Read.All`, `ServiceMessage.Read.All` | Licences and subscriptions, service health, Message center |
-
-**Defender for Endpoint API.** In **API permissions > Add a permission > APIs my organization uses**, search for **WindowsDefenderATP** and add the application permissions **`Machine.Read.All`** (onboarding and sensors), **`Vulnerability.Read.All`** (exploited vulnerabilities) and **`SecurityRecommendation.Read.All`** (security recommendations), then grant admin consent.
-
-### User checker permissions
-
-The User checker uses permissions from the Health check list above: `User.Read.All`, `Group.Read.All` and `RoleManagement.Read.Directory` (admin roles, also through groups), `AuditLog.Read.All` (sign-in logs, Entra ID P1, and password and MFA changes), `DelegatedPermissionGrant.Read.All` and `Application.Read.All` (apps the user consented to), `Domain.Read.All` (which inbox rules forward outside the organization), `IdentityRiskyUser.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementApps.Read.All`. For the Defender alerts of each device, add **`Alert.Read.All`** to the **WindowsDefenderATP** permissions, next to `Machine.Read.All`.
-
-The User checker also needs these Microsoft Graph application permissions:
-
-| Permission | User checker checks |
-| --- | --- |
-| `ExchangeMessageTrace.Read.All` | Failed or blocked mail. Reads the message trace: senders, recipients, subjects and delivery status, not message content |
-| `SecurityAlert.Read.All` | Open security incidents involving the user. Together with `SecurityIncident.Read.All`, it lets Tenant Lens read the alerts in each incident to find the user |
-| `eDiscovery.Read.All` | eDiscovery holds. It can also read the cases, searches and results in Purview eDiscovery |
-| `MailboxSettings.Read` | Suspicious inbox rules. It reads every user's inbox rules and mailbox settings, such as automatic replies, but not their mail |
+Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant. PIM role activation requests are not read: Microsoft allows that only with a ReadWrite permission.
 
 **Message trace needs one setup step in the tenant.** Microsoft's message trace API answers only when the tenant has a service principal for its "Transport Data Platform" app. An admin with Application Administrator or a higher role creates it once, in PowerShell:
 
@@ -184,18 +121,6 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 
 Without it, the mail check shows n/a with a 401 error.
 
-### User requests permissions
-
-Each option of the User requests tab needs one Microsoft Graph application permission. Add only those for the options you use:
-
-| Permission | Option | Reads |
-| --- | --- | --- |
-| `ConsentRequest.Read.All` | App consent | Requests from users to approve an app, with the permissions asked for and the user's reason. The requests exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is turned on |
-| `ThreatSubmission.Read.All` | Reported emails | Emails users reported with the Report button: subject, sender, recipient, the category they chose and Microsoft's verdict, not the message content. Needs Exchange Online; the verdict needs Defender for Office 365 |
-| `EntitlementManagement.Read.All` | Access packages | Access package requests, with the requestor and their justification. It can also read every catalog, access package and assignment. Needs Entra ID P2 or Entra ID Governance |
-
-PIM role activation requests are not listed: Microsoft allows an app to read them only with a ReadWrite permission, which Tenant Lens never asks for.
-
 ## 5. Connect
 
 1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start) and enter the Tenant ID and Client ID from step 1.
@@ -206,59 +131,32 @@ If no certificate is chosen yet, the first query asks for one. Tenant Lens saves
 
 ## 6. Limit the risk
 
-- Use the certificate only on the admin's own PC, and only for this app.
-- Keep **secure mode** on (**Settings > Connection**, on by default): no sign-in or token is kept between queries.
+- Keep **secure mode** on (**Settings > Connection**, the default): Tenant Lens keeps no connection or token between queries.
+- Protect your Windows account with Windows Hello and lock the PC when you leave it: programs running as your account can use a TPM key.
+- Add only the permissions for the tabs you use, and remove a tab's permissions when you stop using it.
+- Review the app's sign-ins under **Entra ID > Monitoring & health > Sign-in logs > Service principal sign-ins**.
 - If you have Microsoft Entra Workload ID, create a Conditional Access policy for workload identities that allows this app only from your organization's network.
-- Review the app's sign-ins under **Sign-in logs > Service principal sign-ins**.
-- When Tenant Lens is not needed for a while, delete the certificate from the app registration and add it again when needed.
-- To remove a tab's access, delete its permissions from the app registration (step 4).
-
-## Upgrading from an earlier version
-
-Earlier versions signed users in with delegated permissions and used the certificate only for the SharePoint access tab. To move an existing app registration:
-
-1. Add the application permissions of step 4 and grant admin consent.
-2. Remove the delegated permissions and every redirect URI (`ms-appx-web://...` and `http://localhost`).
-3. Get a certificate whose key is in the TPM or protected by Windows Hello (step 2), and upload it (step 3). Certificates from `.pfx` files no longer work: see below.
-4. The user group assigned to the app, the Intune role assignment and the Conditional Access policy made for Tenant Lens users are no longer used by Tenant Lens. Remove them if nothing else needs them.
-5. Earlier versions of this guide removed the certificate from the Windows certificate store but left a copy of its private key on the PC. Create a new certificate with steps 2 and 3, then delete the old one from the app registration under **Certificates & secrets**.
-6. Earlier versions of this guide also listed `Directory.Read.All` for Email hunt. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
-
-Tenant Lens removes the certificate password saved by earlier versions from its settings file the first time it starts.
-
-### Moving from a `.pfx` file
-
-Tenant Lens no longer opens `.pfx` files. To move:
-
-1. Get a certificate whose key is in the TPM or protected by Windows Hello (step 2), and upload it (step 3).
-2. In Tenant Lens, choose it in **Settings** (step 5).
-3. Delete the old certificate from the app registration under **Certificates & secrets**, then delete the `.pfx` file. Tenant Lens removes the file's path from its settings file the first time it starts.
+- Replace the certificate before it expires. When a PC is retired or no longer runs Tenant Lens, delete its certificate from the app registration and from the PC: `Remove-Item Cert:\CurrentUser\My\<thumbprint> -DeleteKey`.
 
 ## Check the setup
 
 | Check | Expected result |
 | --- | --- |
-| Run a query on any tab (or, with **Stay connected**, select **Connect**) | Results appear, or the button shows **Connected** |
-| Search on each tab you set up | Results appear without a "could not be read" warning |
+| **Settings > Certificate in the Windows store** | Your certificate is listed, marked **key in TPM** or **Windows Hello** |
+| Run a query on each tab you set up | Results appear, without a "could not be read" warning or an n/a that names a missing permission |
 
 If something does not work:
 
 | Problem | What to check |
 | --- | --- |
-| "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or it was created by another Windows account or on another PC. Get one with step 2, and choose it in Settings |
-| "The certificate's key is neither in the TPM nor protected by Windows Hello" | The certificate's key is kept in software without Windows Hello. Choose a certificate whose key is in the TPM or protected by Windows Hello (step 2) in Settings |
-| A certificate is missing from **Certificate in the Windows store** | Tenant Lens lists only certificates of your own Windows account (**Current User > Personal**) whose key is in the TPM or kept by Windows Hello, and that have not expired |
-| "The operation was canceled by the user" | The Windows Hello prompt for a Windows Hello certificate was cancelled. Run the query again |
+| A certificate is missing from **Certificate in the Windows store** | Tenant Lens lists only certificates of your own Windows account (**Current User > Personal**) whose key is in the TPM or protected by Windows Hello, and that have not expired |
+| "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or belongs to another Windows account or PC. Choose another one in Settings |
+| "The certificate's key is neither in the TPM nor protected by Windows Hello" | The key is kept in software without Windows Hello. Choose a certificate from step 2 in Settings |
+| "The operation was canceled by the user" | The Windows Hello prompt was cancelled. Run the query again |
 | `AADSTS700027` | The certificate uploaded to the app registration is not the one chosen in Tenant Lens |
 | `AADSTS700016` or `AADSTS90002` | The Client ID or Tenant ID in Settings is wrong |
 | `403` or "Insufficient privileges" | An application permission from step 4 is missing, or admin consent was not granted |
 | Cleanup report: "Users: 403 ... premium license" | Sign-in dates need a Microsoft Entra ID P1 or P2 licence in the tenant. The other Cleanup report options still work |
 | "Site admins could not be read" or "members of SharePoint group could not be read", with `401 ... invalid_client` | Admin consent for the **SharePoint** application permission is missing, or it was added as Delegated instead of Application |
 | The same message without `401` | The members of that SharePoint group are hidden from others |
-| Still failing after you fixed a permission | Tenant Lens keeps a token for about an hour. Disconnect, then connect again |
-
-## Keep it secure
-
-- Replace the certificate before it expires, and delete the old one from the app registration.
-- To delete a TPM certificate from the PC, together with its key, run `Remove-Item Cert:\CurrentUser\My\<thumbprint> -DeleteKey`.
-- When the app is no longer used, delete the app registration and the certificate on the PC.
+| Still failing after you fixed a permission | Permission changes can take a few minutes. In secure mode, run the query again; with **Stay connected**, disconnect and connect again |
