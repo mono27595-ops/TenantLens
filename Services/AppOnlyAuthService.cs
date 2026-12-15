@@ -168,7 +168,7 @@ public sealed class AppOnlyAuthService
         if (protection(found) == KeyProtection.None)
         {
             throw new CryptographicException(
-                "The certificate's key is neither in the TPM nor protected by Windows Hello. Create a certificate with its key in the TPM, as the setup guide shows.");
+                "The certificate's key is neither in the TPM nor protected by Windows Hello. Choose a certificate whose key is, in Settings.");
         }
 
         return new X509Certificate2(found);

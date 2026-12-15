@@ -648,7 +648,7 @@ public sealed partial class MainWindow : Window
         {
             panel.Children.Add(new TextBlock
             {
-                Text = "Your Windows certificate store has no certificate with its key in the TPM or protected by Windows Hello. Create one in the TPM as the setup guide shows, then connect again.",
+                Text = "Your Windows certificate store has no certificate with its key in the TPM or protected by Windows Hello. The setup guide shows how to get one; then connect again.",
                 TextWrapping = TextWrapping.Wrap,
                 Style = (Style)Application.Current.Resources["ErrorTextStyle"]
             });

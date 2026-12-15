@@ -59,7 +59,7 @@ public sealed partial class SettingsDialog : ContentDialog
 
         if (StoreCertificateBox.Items.Count == 0 && ErrorText.Text.Length == 0)
         {
-            ErrorText.Text = "No certificate with its key in the TPM or protected by Windows Hello was found. The setup guide shows how to create one in the TPM.";
+            ErrorText.Text = "No certificate with its key in the TPM or protected by Windows Hello was found. The setup guide shows how to get one.";
         }
 
         if (saved is not null && !StoreCertificateBox.Items.OfType<ComboBoxItem>().Any(i => (string)i.Tag == saved))

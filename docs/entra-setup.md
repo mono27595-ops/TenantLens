@@ -219,18 +219,18 @@ Earlier versions signed users in with delegated permissions and used the certifi
 
 1. Add the application permissions of step 4 and grant admin consent.
 2. Remove the delegated permissions and every redirect URI (`ms-appx-web://...` and `http://localhost`).
-3. Create a certificate with its key in the TPM and upload it (steps 2 and 3). Certificates from `.pfx` files no longer work: see below.
+3. Get a certificate whose key is in the TPM or protected by Windows Hello (step 2), and upload it (step 3). Certificates from `.pfx` files no longer work: see below.
 4. The user group assigned to the app, the Intune role assignment and the Conditional Access policy made for Tenant Lens users are no longer used by Tenant Lens. Remove them if nothing else needs them.
 5. Earlier versions of this guide removed the certificate from the Windows certificate store but left a copy of its private key on the PC. Create a new certificate with steps 2 and 3, then delete the old one from the app registration under **Certificates & secrets**.
 6. Earlier versions of this guide also listed `Directory.Read.All` for Email hunt. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
 
 Tenant Lens removes the certificate password saved by earlier versions from its settings file the first time it starts.
 
-### Moving from a `.pfx` file to the TPM
+### Moving from a `.pfx` file
 
 Tenant Lens no longer opens `.pfx` files. To move:
 
-1. Create a certificate with its key in the TPM (step 2) and upload it (step 3), or use a certificate protected by Windows Hello.
+1. Get a certificate whose key is in the TPM or protected by Windows Hello (step 2), and upload it (step 3).
 2. In Tenant Lens, choose it in **Settings** (step 5).
 3. Delete the old certificate from the app registration under **Certificates & secrets**, then delete the `.pfx` file. Tenant Lens removes the file's path from its settings file the first time it starts.
 
@@ -245,8 +245,8 @@ If something does not work:
 
 | Problem | What to check |
 | --- | --- |
-| "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or it was created by another Windows account or on another PC. Create one with step 2, and choose it in Settings |
-| "The certificate's key is neither in the TPM nor protected by Windows Hello" | The certificate was not created with step 2. Create one with step 2 and choose it in Settings |
+| "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or it was created by another Windows account or on another PC. Get one with step 2, and choose it in Settings |
+| "The certificate's key is neither in the TPM nor protected by Windows Hello" | The certificate's key is kept in software without Windows Hello. Choose a certificate whose key is in the TPM or protected by Windows Hello (step 2) in Settings |
 | A certificate is missing from **Certificate in the Windows store** | Tenant Lens lists only certificates of your own Windows account (**Current User > Personal**) whose key is in the TPM or kept by Windows Hello, and that have not expired |
 | "The operation was canceled by the user" | The Windows Hello prompt for a Windows Hello certificate was cancelled. Run the query again |
 | `AADSTS700027` | The certificate uploaded to the app registration is not the one chosen in Tenant Lens |
