@@ -26,7 +26,7 @@ TenantLens/
 | File | Purpose |
 | --- | --- |
 | `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, Connect) and Excel export. |
-| `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate file and theme. |
+| `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate (from the Windows store, key in the TPM or kept by Windows Hello), secure mode, products and theme. |
 
 ## Controls
 
@@ -53,7 +53,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `AppOnlyAuthService.cs` | Signs in as the application with the certificate (MSAL) and gives tokens for Graph and SharePoint. |
+| `AppOnlyAuthService.cs` | Signs in as the application with the certificate (MSAL) and gives tokens for Graph and SharePoint. Lists and opens certificates of the Windows store whose key is in the TPM or kept by Windows Hello. |
 | `GraphSearchService.cs` | Email hunt: users and groups that use an address. |
 | `IntuneAssignmentService.cs` | Intune assignments: finds the group, then reads each Intune area (Graph beta). |
 | `SharePointAccessService.cs` | SharePoint access: goes through sites, libraries, folders and files and checks their permissions. |
@@ -68,7 +68,7 @@ TenantLens/
 | `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for every tab except SharePoint access, which has its own retry for SharePoint and `$batch`: follows next pages on Graph only, retries throttled requests. |
 | `AccessMatcher.cs` | Decides whether a SharePoint permission applies to the person, and how. |
 | `InputText.cs` | Cleans and checks typed or pasted values before they are used in a query. |
-| `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`: IDs, certificate path, theme, products and secure mode. |
+| `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`: IDs, certificate thumbprint, theme, products and secure mode. |
 | `XlsxWriter.cs` | Writes results to an `.xlsx` file, every cell as text. |
 
 ## Docs

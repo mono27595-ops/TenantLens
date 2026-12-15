@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI;
@@ -91,6 +90,7 @@ public sealed partial class MainWindow : Window
         ConfigureWindow();
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
         ApplyTheme();
+        UpdateConnectState();
         if (_config.IsFirstRun || _config.Products is null || _config.SecureMode is null)
         {
             RootGrid.Loaded += OnFirstLoaded;
@@ -150,7 +150,7 @@ public sealed partial class MainWindow : Window
         });
         panel.Children.Add(new TextBlock
         {
-            Text = "When the app registration is ready, enter its IDs and the certificate file in Settings. "
+            Text = "When the app registration is ready, enter its IDs and choose its certificate in Settings. "
                 + "The guide is also linked in About.",
             TextWrapping = TextWrapping.Wrap
         });
@@ -193,20 +193,20 @@ public sealed partial class MainWindow : Window
     /// <summary>Asks whether to stay connected or to connect for each query (secure mode), and saves the answer.</summary>
     private async Task ChooseSecureModeAsync()
     {
-        var stay = new RadioButton
-        {
-            Content = new TextBlock
-            {
-                Text = "Stay connected: enter the certificate password once, and stay connected until you disconnect or close the app.",
-                TextWrapping = TextWrapping.Wrap
-            },
-            IsChecked = true
-        };
         var secure = new RadioButton
         {
             Content = new TextBlock
             {
-                Text = "Secure mode: disconnect after every query, so the opened certificate is never kept between queries. You enter its password before each one.",
+                Text = "Secure mode (recommended): connect when a query starts and disconnect when it finishes, so no sign-in or token is kept between queries. There is no Connect button.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            IsChecked = true
+        };
+        var stay = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                Text = "Stay connected: connect once, and stay connected until you disconnect or close the app.",
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -215,12 +215,12 @@ public sealed partial class MainWindow : Window
         var panel = new StackPanel { Spacing = 12, MaxWidth = 460 };
         panel.Children.Add(new TextBlock
         {
-            Text = "The certificate password is never saved. Choose how long a connection lasts; you can change it later in Settings.",
+            Text = "Choose how long a connection lasts; you can change it later in Settings.",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
         });
-        panel.Children.Add(stay);
         panel.Children.Add(secure);
+        panel.Children.Add(stay);
 
         var dialog = new ContentDialog
         {
@@ -234,6 +234,7 @@ public sealed partial class MainWindow : Window
         await dialog.ShowAsync();
         _config.SecureMode = secure.IsChecked == true;
         _config.Save();
+        UpdateConnectState();
     }
 
     /// <summary>Lists the permissions the chosen products need, with a button that copies the list.</summary>
@@ -519,6 +520,8 @@ public sealed partial class MainWindow : Window
         string? error;
         try
         {
+            // In secure mode the Connect button is hidden, so the tab's status line shows the connection starting.
+            status.Text = "Connecting...";
             error = await ConnectAsync();
         }
         catch (Exception ex)
@@ -529,7 +532,7 @@ public sealed partial class MainWindow : Window
 
         if (!_appAuth.IsConnected)
         {
-            status.Text = error ?? "Select Connect to sign in with the app's certificate first.";
+            status.Text = error ?? "Could not connect to the tenant.";
         }
 
         return _appAuth.IsConnected;
@@ -541,7 +544,10 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                await ConnectAsync();
+                if (await ConnectAsync() is { } error)
+                {
+                    SetStatus(error);
+                }
             }
             catch (Exception ex)
             {
@@ -560,8 +566,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Connects with the saved certificate, or one the user chooses now, and the password the user enters.
-    /// Returns a message for the status line when it could not start, or null.
+    /// Connects with the saved certificate from the Windows store, or one the user chooses now. No password is asked
+    /// for: Windows signs with the key in the TPM, or after the user's Windows Hello gesture.
+    /// Returns a message for the status line when it could not connect, or null.
     /// </summary>
     private async Task<string?> ConnectAsync()
     {
@@ -586,44 +593,113 @@ public sealed partial class MainWindow : Window
             var tenant = InputText.Clean(_config.TenantId);
             var client = InputText.Clean(_config.ClientId);
 
-            if (string.IsNullOrEmpty(_config.CertificatePath) || !File.Exists(_config.CertificatePath))
+            if (_config.CertificateThumbprint is null && !await ChooseCertificateAsync())
             {
-                // Say what to choose before the file picker opens.
-                var explain = new ContentDialog
-                {
-                    Title = "Choose the certificate",
-                    Content = new TextBlock
-                    {
-                        Text = "Tenant Lens connects with the certificate of its app registration in Entra ID.\n\n"
-                            + "Choose the certificate's .pfx file: the file that holds its private key, not the .cer file "
-                            + "uploaded to the app registration. You then enter its password.\n\n"
-                            + "To use another file later, change it in Settings.",
-                        TextWrapping = TextWrapping.Wrap
-                    },
-                    PrimaryButtonText = "Choose file",
-                    CloseButtonText = "Cancel",
-                    DefaultButton = ContentDialogButton.Primary,
-                    XamlRoot = Content.XamlRoot,
-                    RequestedTheme = RootGrid.RequestedTheme
-                };
-                if (await explain.ShowAsync() != ContentDialogResult.Primary
-                    || await SettingsDialog.PickCertificateAsync(WindowHandle) is not { } path)
-                {
-                    return "Choose the app's certificate file (.pfx) to connect.";
-                }
-
-                _config.CertificatePath = path;
-                _config.Save();
+                return "Choose the app's certificate from the Windows certificate store to connect.";
             }
 
             SetConnectState("Connecting...", "\uE895", enabled: false);
-            await AskPasswordAndConnectAsync(tenant, client, _config.CertificatePath!);
-            return null;
+            return await ConnectFromStoreAsync(tenant, client, _config.CertificateThumbprint!);
         }
         finally
         {
             _connecting = false;
             UpdateConnectState();
+        }
+    }
+
+    /// <summary>
+    /// Asks which certificate of the Windows store to connect with. Saves the choice and returns true, or false when
+    /// there is none or the user cancelled.
+    /// </summary>
+    private async Task<bool> ChooseCertificateAsync()
+    {
+        IReadOnlyList<StoreCertificate> found;
+        try
+        {
+            found = AppOnlyAuthService.ListStoreCertificates();
+        }
+        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException)
+        {
+            found = Array.Empty<StoreCertificate>();
+        }
+
+        var list = new ComboBox { Header = "Certificate in the Windows store", HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var certificate in found)
+        {
+            list.Items.Add(new ComboBoxItem { Content = certificate.Label, Tag = certificate.Thumbprint });
+        }
+        list.SelectedIndex = found.Count > 0 ? 0 : -1;
+
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 520 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Tenant Lens connects with the certificate of its app registration in Entra ID, from your Windows "
+                + "certificate store. Its key is in this PC's TPM, so it cannot be copied off the PC, or kept by Windows Hello, "
+                + "which asks for your PIN, face or fingerprint. No password is needed.\n\n"
+                + "To change it later, go to Settings.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        if (found.Count > 0)
+        {
+            panel.Children.Add(list);
+        }
+        else
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Your Windows certificate store has no certificate with its key in the TPM or protected by Windows Hello. Create one in the TPM as the setup guide shows, then connect again.",
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.Resources["ErrorTextStyle"]
+            });
+            panel.Children.Add(new HyperlinkButton
+            {
+                Content = "Open the setup guide",
+                NavigateUri = new Uri(SetupGuideUrl),
+                Padding = new Thickness(0)
+            });
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Choose the certificate",
+            Content = panel,
+            PrimaryButtonText = "Use this certificate",
+            IsPrimaryButtonEnabled = found.Count > 0,
+            CloseButtonText = "Cancel",
+            DefaultButton = found.Count > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary && (list.SelectedItem as ComboBoxItem)?.Tag is string thumbprint)
+        {
+            _config.CertificateThumbprint = thumbprint;
+            _config.Save();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Connects with a certificate from the Windows store. No password is asked for: Windows signs with the key in
+    /// the TPM, or asks for Windows Hello first. Returns a message for the status line on failure.
+    /// </summary>
+    private async Task<string?> ConnectFromStoreAsync(string tenant, string client, string thumbprint)
+    {
+        try
+        {
+            var certificate = AppOnlyAuthService.LoadFromStore(thumbprint);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            await _appAuth.ConnectAsync(client, tenant, certificate, timeout.Token);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            // Any error goes to the status line: an exception here would close the app.
+            return ex is CryptographicException or UnauthorizedAccessException
+                ? "The certificate could not be used: " + ex.Message.Trim()
+                : "Connecting failed: " + ex.Message.Trim();
         }
     }
 
@@ -700,96 +776,17 @@ public sealed partial class MainWindow : Window
         await dialog.ShowAsync();
     }
 
-    /// <summary>Asks for the certificate password and connects, keeping the dialog open to retry after an error.</summary>
-    private async Task AskPasswordAndConnectAsync(string tenant, string client, string path)
-    {
-        var password = new PasswordBox { Header = "Certificate password" };
-        var error = new TextBlock
-        {
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["ErrorTextStyle"]
-        };
-        var panel = new StackPanel { Spacing = 12, MinWidth = 400 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"Certificate: {Path.GetFileName(path)}\nThe password is not saved."
-                + (_config.SecureMode == true ? " Secure mode is on: the connection ends when this query finishes." : string.Empty)
-                + " To use another file or change secure mode, go to Settings.",
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
-        });
-        panel.Children.Add(password);
-        panel.Children.Add(error);
-
-        var dialog = new ContentDialog
-        {
-            Title = "Connect",
-            Content = panel,
-            PrimaryButtonText = "Connect",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = Content.XamlRoot,
-            RequestedTheme = RootGrid.RequestedTheme
-        };
-        dialog.PrimaryButtonClick += async (_, args) =>
-        {
-            var deferral = args.GetDeferral();
-            try
-            {
-                error.Text = "Connecting...";
-                dialog.IsPrimaryButtonEnabled = false;
-                var certificate = LoadWithPassword(path, password.Password);
-                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-                await _appAuth.ConnectAsync(client, tenant, certificate, timeout.Token);
-            }
-            catch (Exception ex)
-            {
-                // Any error is shown in the dialog: an exception here would close the app.
-                error.Text = ex is CryptographicException or IOException or UnauthorizedAccessException
-                    ? "The certificate could not be opened: " + ex.Message.Trim() + " Check the password, or choose another file in Settings."
-                    : "Connecting failed: " + ex.Message.Trim();
-                args.Cancel = true;
-            }
-            finally
-            {
-                password.Password = string.Empty;
-                dialog.IsPrimaryButtonEnabled = true;
-                deferral.Complete();
-            }
-        };
-
-        await dialog.ShowAsync();
-    }
-
-    /// <summary>
-    /// Opens the certificate with the password as typed. If that fails and the password has spaces at the start
-    /// or end, as when it was copied, it tries again without them.
-    /// </summary>
-    private static X509Certificate2 LoadWithPassword(string path, string password)
-    {
-        try
-        {
-            return AppOnlyAuthService.LoadCertificate(path, password);
-        }
-        catch (CryptographicException) when (InputText.Clean(password) != password)
-        {
-            return AppOnlyAuthService.LoadCertificate(path, InputText.Clean(password));
-        }
-    }
-
     /// <summary>A query has connected and started; it must call QueryEnded when it finishes, however it ends.</summary>
     private void QueryStarted() => _queries++;
 
     /// <summary>
     /// In secure mode the connection lasts one query: when the last running query ends, the sign-in and the opened
-    /// certificate are forgotten, so the next query asks for the password again.
+    /// certificate are forgotten, so the next query connects again.
     /// </summary>
     private void QueryEnded()
     {
         _queries--;
-        if (_queries == 0 && _config.SecureMode == true && _appAuth.IsConnected)
+        if (_queries == 0 && _config.IsSecure && _appAuth.IsConnected)
         {
             Disconnect();
         }
@@ -803,8 +800,13 @@ public sealed partial class MainWindow : Window
         UpdateConnectState();
     }
 
+    /// <summary>
+    /// Shows the connection on the Connect button. In secure mode every query connects by itself and disconnects when
+    /// it finishes, so the button is hidden.
+    /// </summary>
     private void UpdateConnectState()
     {
+        ConnectButton.Visibility = _config.IsSecure ? Visibility.Collapsed : Visibility.Visible;
         if (_appAuth.IsConnected)
         {
             SetConnectState("Connected", "\uE73E", enabled: true);
@@ -829,7 +831,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowSettingsAsync()
     {
-        var dialog = new SettingsDialog(_config, WindowHandle, Content.XamlRoot) { RequestedTheme = RootGrid.RequestedTheme };
+        var dialog = new SettingsDialog(_config, Content.XamlRoot) { RequestedTheme = RootGrid.RequestedTheme };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -841,11 +843,12 @@ public sealed partial class MainWindow : Window
             ApplyProducts();
             await ShowPermissionsAsync();
         }
-        if ((dialog.ConnectionChanged || dialog.SecureModeTurnedOn && _queries == 0) && _appAuth.IsConnected)
+        if ((dialog.ConnectionChanged || _config.IsSecure && dialog.SecureModeChanged && _queries == 0) && _appAuth.IsConnected)
         {
             // Either the connection was made with the old tenant, app or certificate, or secure mode now ends it.
             Disconnect();
         }
+        UpdateConnectState();
     }
 
     /// <summary>Applies the theme chosen in Settings: Light, Dark, or the Windows setting (System).</summary>

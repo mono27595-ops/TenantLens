@@ -5,7 +5,9 @@ How to prepare a Microsoft Entra ID tenant for Tenant Lens, with the risk kept a
 No user signs in to Tenant Lens. It signs in as the app itself, with a certificate and **application** permissions, and reads the tenant through Microsoft Graph and SharePoint. It needs no client secret and no redirect URI. Never create a client secret.
 
 > [!WARNING]
-> Whoever has the certificate's `.pfx` file **and** its password can read everything the app registration's permissions allow, across the whole tenant, without signing in as a user. MFA, Conditional Access for users and app assignment do not apply to it. Protect the file and its password like an admin password.
+> Whoever can use the certificate's private key can read everything the app registration's permissions allow, across the whole tenant, without signing in as a user. MFA, Conditional Access for users and app assignment do not apply to it.
+>
+> Tenant Lens uses only a certificate whose key is protected ([step 2](#2-create-the-certificate)): kept in the PC's TPM chip, which it never leaves, or kept by Windows Hello, which asks for your PIN, face or fingerprint before each use. A TPM key can be used by programs running as your Windows account on this PC: protect that account with Windows Hello, and lock the PC when you leave it.
 >
 > What that is depends on the tabs you set up in [step 4](#4-add-the-permissions):
 >
@@ -18,7 +20,7 @@ No user signs in to Tenant Lens. It signs in as the app itself, with a certifica
 >
 > - **Health check:** with all its permissions, the settings of most of the tenant, and Defender incidents and vulnerabilities. It never reads BitLocker keys or LAPS passwords.
 >
-> Adding only the permissions for the tabs you use limits what a stolen certificate can read.
+> Adding only the permissions for the tabs you use limits what a misused certificate can read.
 
 Menu names in the admin centers can change slightly over time.
 
@@ -40,25 +42,45 @@ No other settings are needed. Without a redirect URI, nobody can sign in to the 
 
 ## 2. Create the certificate
 
-Run this in PowerShell (no admin rights needed) and enter a long, unique password when asked:
+Tenant Lens accepts only a certificate in your Windows certificate store whose private key is protected, in one of two ways:
+
+- **Key in the TPM (recommended):** the key is created inside the PC's TPM 2.0 chip and can never leave it, so there is no file to steal and no password to type. The steps below create one.
+- **Key protected by Windows Hello:** the key is kept by the Windows Hello key provider, which asks for your PIN, face or fingerprint each time the key is used, also on a PC without a TPM. Such certificates are usually issued by your organization, for example through Windows Hello for Business. Tenant Lens lists them as **Windows Hello**; this guide does not cover creating them.
+
+Certificates with other keys, such as `.pfx` files or keys kept in software without Windows Hello, are not accepted.
+
+### Create a certificate with its key in the TPM
+
+1. Check the TPM: press **Win + R**, enter `tpm.msc`. **Status** must say **The TPM is ready for use**, and **TPM Manufacturer Information** must show **Specification Version: 2.0**.
+2. Check Windows Hello: in **Settings > Accounts > Sign-in options**, **PIN (Windows Hello)** (or face or fingerprint) must be set up for your account. If not, set it up there. Anyone signed in as your Windows account can use the TPM key, so Windows Hello must protect that account.
+3. On the PC that runs Tenant Lens, open PowerShell as yourself (not as administrator) and run:
 
 ```powershell
 $folder = "$env:USERPROFILE\TenantLens"
 New-Item -ItemType Directory -Force $folder | Out-Null
 $cert = New-SelfSignedCertificate -Subject "CN=Tenant Lens" -CertStoreLocation Cert:\CurrentUser\My `
-    -KeySpec Signature -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddMonths(6)
-$password = Read-Host -AsSecureString "Password for the .pfx file"
-Export-PfxCertificate -Cert $cert -FilePath "$folder\TenantLens.pfx" -Password $password | Out-Null
+    -Provider "Microsoft Platform Crypto Provider" -KeyExportPolicy NonExportable `
+    -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyUsage DigitalSignature `
+    -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.2") -NotAfter (Get-Date).AddMonths(12)
 Export-Certificate -Cert $cert -FilePath "$folder\TenantLens.cer" | Out-Null
-Remove-Item $cert.PSPath -DeleteKey
+$cert.Thumbprint
 ```
 
-It creates a certificate valid for 6 months and saves it in `%USERPROFILE%\TenantLens`, a folder only your account can read:
+What the command does, and why:
 
-- `TenantLens.pfx` holds the private key, protected by the password. This is the file you choose in Tenant Lens. Keep it on this PC only: never email it or put it in a shared or synced folder or a Git repository.
-- `TenantLens.cer` holds only the public key, which you upload in the next step. It is not secret.
+| Part | Why |
+| --- | --- |
+| `-CertStoreLocation Cert:\CurrentUser\My` | The certificate belongs to your Windows account only, not to every account on the PC |
+| `-Provider "Microsoft Platform Crypto Provider"` | The key is created inside the TPM. If the PC has no usable TPM, the command fails instead of creating a weaker key |
+| `-KeyExportPolicy NonExportable` | Windows refuses to export the key, so it cannot be copied to a file |
+| `-KeyUsage DigitalSignature` and the `-TextExtension` (Client Authentication) | The certificate can only sign in to services, not encrypt data or act as a website or code-signing certificate |
+| `-NotAfter (Get-Date).AddMonths(12)` | The certificate expires after 12 months, so a forgotten one stops working |
+| `Export-Certificate` | Saves only the public part, `TenantLens.cer`, for the upload in step 3. It is not secret |
 
-Windows can only create a certificate inside its certificate store, so the script creates it there, exports it, and the last line removes it again together with its private key (`-DeleteKey`). The `.pfx` file is then the only copy of the key. The short lifetime limits the damage if the file and password are ever stolen. Create a new certificate before it expires.
+- The certificate stays in your Windows certificate store (**Current User > Personal**), with its key in the TPM. Tenant Lens lists it as **key in TPM**.
+- The last line shows the certificate's thumbprint. Entra and Tenant Lens show it too, so you can tell certificates apart.
+
+The certificate works only on this PC: to use Tenant Lens on another PC, create a certificate there and upload it too. When the PC is replaced or reset, the key is gone; delete its certificate from the app registration. Create a new certificate before this one expires.
 
 ## 3. Upload the certificate
 
@@ -176,15 +198,16 @@ PIM role activation requests are not listed: Microsoft allows an app to read the
 
 ## 5. Connect
 
-1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start), enter the Tenant ID and Client ID from step 1, choose `TenantLens.pfx` under **Certificate file** and select **Save**.
-2. Select **Connect** and enter the certificate's password. The button shows **Connected** when the tenant accepts the certificate.
+1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start) and enter the Tenant ID and Client ID from step 1.
+2. Under **Certificate in the Windows store**, choose **Tenant Lens - expires ... - key in TPM - <thumbprint>** (or your Windows Hello certificate), and select **Save**.
+3. Run a query on any tab. In **secure mode**, the default, Tenant Lens connects when the query starts and disconnects when it finishes; there is no Connect button. If you chose **Stay connected** instead, select **Connect** at the top right; it shows **Connected** when the tenant accepts the certificate.
 
-The password is never saved. Tenant Lens asks for it at every connection, and keeps the certificate's key in memory only until you disconnect or close the app. In **secure mode**, chosen at the first start or in **Settings > Connection**, it disconnects after every query, so you enter the password before each one.
+If no certificate is chosen yet, the first query asks for one. Tenant Lens saves only the certificate's thumbprint. It never gets the key: it asks Windows to sign with it. With a Windows Hello certificate, Windows asks for your PIN, face or fingerprint at each connection: in secure mode before every query, and during a long query about once an hour.
 
 ## 6. Limit the risk
 
 - Use the certificate only on the admin's own PC, and only for this app.
-- Turn on **secure mode** (**Settings > Connection**) on PCs that others use, or when you leave the PC unlocked between queries: the opened certificate is then forgotten after every query.
+- Keep **secure mode** on (**Settings > Connection**, on by default): no sign-in or token is kept between queries.
 - If you have Microsoft Entra Workload ID, create a Conditional Access policy for workload identities that allows this app only from your organization's network.
 - Review the app's sign-ins under **Sign-in logs > Service principal sign-ins**.
 - When Tenant Lens is not needed for a while, delete the certificate from the app registration and add it again when needed.
@@ -196,25 +219,36 @@ Earlier versions signed users in with delegated permissions and used the certifi
 
 1. Add the application permissions of step 4 and grant admin consent.
 2. Remove the delegated permissions and every redirect URI (`ms-appx-web://...` and `http://localhost`).
-3. If you have no certificate yet, follow steps 2 and 3. An existing Tenant Lens certificate keeps working.
+3. Create a certificate with its key in the TPM and upload it (steps 2 and 3). Certificates from `.pfx` files no longer work: see below.
 4. The user group assigned to the app, the Intune role assignment and the Conditional Access policy made for Tenant Lens users are no longer used by Tenant Lens. Remove them if nothing else needs them.
 5. Earlier versions of this guide removed the certificate from the Windows certificate store but left a copy of its private key on the PC. Create a new certificate with steps 2 and 3, then delete the old one from the app registration under **Certificates & secrets**.
 6. Earlier versions of this guide also listed `Directory.Read.All` for Email hunt. Only the SharePoint access tab needs it. If you don't use that tab, remove `Directory.Read.All`.
 
 Tenant Lens removes the certificate password saved by earlier versions from its settings file the first time it starts.
 
+### Moving from a `.pfx` file to the TPM
+
+Tenant Lens no longer opens `.pfx` files. To move:
+
+1. Create a certificate with its key in the TPM (step 2) and upload it (step 3), or use a certificate protected by Windows Hello.
+2. In Tenant Lens, choose it in **Settings** (step 5).
+3. Delete the old certificate from the app registration under **Certificates & secrets**, then delete the `.pfx` file. Tenant Lens removes the file's path from its settings file the first time it starts.
+
 ## Check the setup
 
 | Check | Expected result |
 | --- | --- |
-| Select **Connect** and enter the password | The button shows **Connected** |
+| Run a query on any tab (or, with **Stay connected**, select **Connect**) | Results appear, or the button shows **Connected** |
 | Search on each tab you set up | Results appear without a "could not be read" warning |
 
 If something does not work:
 
 | Problem | What to check |
 | --- | --- |
-| "The certificate could not be opened" | The password is wrong, the file is a `.cer` file instead of the `.pfx` file, or the certificate has expired |
+| "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or it was created by another Windows account or on another PC. Create one with step 2, and choose it in Settings |
+| "The certificate's key is neither in the TPM nor protected by Windows Hello" | The certificate was not created with step 2. Create one with step 2 and choose it in Settings |
+| A certificate is missing from **Certificate in the Windows store** | Tenant Lens lists only certificates of your own Windows account (**Current User > Personal**) whose key is in the TPM or kept by Windows Hello, and that have not expired |
+| "The operation was canceled by the user" | The Windows Hello prompt for a Windows Hello certificate was cancelled. Run the query again |
 | `AADSTS700027` | The certificate uploaded to the app registration is not the one chosen in Tenant Lens |
 | `AADSTS700016` or `AADSTS90002` | The Client ID or Tenant ID in Settings is wrong |
 | `403` or "Insufficient privileges" | An application permission from step 4 is missing, or admin consent was not granted |
@@ -226,4 +260,5 @@ If something does not work:
 ## Keep it secure
 
 - Replace the certificate before it expires, and delete the old one from the app registration.
-- When the app is no longer used, delete the app registration and the `.pfx` file.
+- To delete a TPM certificate from the PC, together with its key, run `Remove-Item Cert:\CurrentUser\My\<thumbprint> -DeleteKey`.
+- When the app is no longer used, delete the app registration and the certificate on the PC.

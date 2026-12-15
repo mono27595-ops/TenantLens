@@ -9,15 +9,17 @@ namespace TenantLens.Services;
 
 /// <summary>
 /// Remembers the connection settings between launches, in %LOCALAPPDATA%\TenantLens\config.json.
-/// The Tenant ID, Client ID and certificate path are not secrets. The certificate password is never saved:
-/// it is asked for at every connection, so the .pfx file alone cannot be used. In secure mode a connection lasts
-/// one query.
+/// The Tenant ID, Client ID and certificate thumbprint are not secrets: the certificate's key stays in the TPM.
+/// In secure mode, the default, a connection lasts one query.
 /// </summary>
 public sealed class AppConfig
 {
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
-    public string? CertificatePath { get; set; }
+    /// <summary>
+    /// The thumbprint of the certificate in the current user's Windows certificate store, with its key in the TPM.
+    /// </summary>
+    public string? CertificateThumbprint { get; set; }
 
     /// <summary>The app's colors: "System" (the default, matching Windows), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
@@ -29,10 +31,13 @@ public sealed class AppConfig
     public List<string>? Products { get; set; }
 
     /// <summary>
-    /// Secure mode: the connection lasts one query, so the certificate password is asked for before every query and
-    /// the opened certificate is not kept in memory between them. Null until the admin has chosen, so the app asks at start.
+    /// Secure mode: the connection lasts one query, so no sign-in or token is kept between queries, and the app has no
+    /// Connect button. Null until the admin has chosen, so the app asks at start; until then it counts as on.
     /// </summary>
     public bool? SecureMode { get; set; }
+
+    /// <summary>True unless the admin chose to stay connected: secure mode is the default.</summary>
+    public bool IsSecure => SecureMode != false;
 
     /// <summary>True when there was no settings file yet, so the app has not been started on this PC before.</summary>
     public bool IsFirstRun { get; private init; }
@@ -58,7 +63,7 @@ public sealed class AppConfig
                 {
                     TenantId = (string?)json[nameof(TenantId)],
                     ClientId = (string?)json[nameof(ClientId)],
-                    CertificatePath = (string?)json[nameof(CertificatePath)],
+                    CertificateThumbprint = Thumbprint(json[nameof(CertificateThumbprint)]),
                     Theme = (string?)json[nameof(Theme)] is ("Light" or "Dark") and var theme ? theme : "System",
                     Products = json[nameof(Products)] is JsonArray products
                         ? Services.Products.Known(products.Select(p => p?.GetValueKind() == JsonValueKind.String ? (string?)p : null).OfType<string>())
@@ -68,8 +73,9 @@ public sealed class AppConfig
                         : null
                 };
 
-                // Earlier versions saved the certificate password. Rewrite the file without it.
-                if (json.ContainsKey("CertificatePassword"))
+                // Earlier versions saved the certificate password, and later the path of a .pfx file, which is no
+                // longer used. Rewrite the file without them.
+                if (json.ContainsKey("CertificatePassword") || json.ContainsKey("CertificatePath"))
                 {
                     config.Save(filePath);
                 }
@@ -85,6 +91,12 @@ public sealed class AppConfig
         return new AppConfig();
     }
 
+    /// <summary>A thumbprint as saved: 40 hexadecimal characters (SHA-1), or null for anything else.</summary>
+    private static string? Thumbprint(JsonNode? node) =>
+        node?.GetValueKind() == JsonValueKind.String && (string?)node is { Length: 40 } text && text.All(char.IsAsciiHexDigit)
+            ? text.ToUpperInvariant()
+            : null;
+
     public void Save() => Save(FilePath);
 
     internal void Save(string filePath)
@@ -96,7 +108,7 @@ public sealed class AppConfig
             {
                 [nameof(TenantId)] = TenantId,
                 [nameof(ClientId)] = ClientId,
-                [nameof(CertificatePath)] = CertificatePath,
+                [nameof(CertificateThumbprint)] = CertificateThumbprint,
                 [nameof(Theme)] = Theme,
                 [nameof(Products)] = Products is null ? null : new JsonArray(Products.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()),
                 [nameof(SecureMode)] = SecureMode is { } secure ? JsonValue.Create(secure) : null

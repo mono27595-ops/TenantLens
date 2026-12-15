@@ -15,21 +15,12 @@
 
             <TextBlock Text="Certificate" FontWeight="SemiBold" Margin="0,12,0,0" />
             <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="The .pfx file of the certificate uploaded to the app registration. Its password is not saved: you enter it each time you connect." />
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="CertificatePathBox" Header="Certificate file" PlaceholderText="No file chosen" IsReadOnly="True" />
-                <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="Browse_Click" />
-                <Button Grid.Column="2" Content="Clear" VerticalAlignment="Bottom" Click="Clear_Click" />
-            </Grid>
+                       Text="The certificate uploaded to the app registration, from your Windows certificate store. Only certificates with a protected key are listed: in this PC's TPM, so it cannot be copied off the PC, or kept by Windows Hello, which asks for your PIN, face or fingerprint. No password is needed." />
+            <ComboBox x:Name="StoreCertificateBox" Header="Certificate in the Windows store" PlaceholderText="No certificate chosen" HorizontalAlignment="Stretch" />
             <TextBlock Text="Connection" FontWeight="SemiBold" Margin="0,12,0,0" />
             <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="In secure mode, Tenant Lens disconnects after every query and forgets the opened certificate, so you enter its password before each one. Use it on shared PCs, or when you step away from the PC between queries." />
-            <ToggleSwitch x:Name="SecureModeSwitch" Header="Secure mode" OnContent="On: password before every query" OffContent="Off: stay connected until you disconnect or close the app" />
+                       Text="In secure mode (the default), Tenant Lens connects when a query starts and disconnects when it finishes, so no sign-in or token is kept between queries and there is no Connect button. Turn it off to connect once and stay connected until you disconnect or close the app." />
+            <ToggleSwitch x:Name="SecureModeSwitch" Header="Secure mode" OnContent="On: connect for each query" OffContent="Off: stay connected until you disconnect or close the app" />
             <TextBlock Text="Products" FontWeight="SemiBold" Margin="0,12,0,0" />
             <!-- Filled in code from the list of products, the same list the first start shows. -->
             <ContentPresenter x:Name="ProductsHost" />

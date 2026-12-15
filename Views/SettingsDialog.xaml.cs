@@ -1,34 +1,31 @@
 using System;
-using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using TenantLens.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using TenantLens.Services;
-using Windows.Storage.Pickers;
 
 namespace TenantLens.Views;
 
-/// <summary>Edits the settings: Tenant ID, Client ID, the certificate file, secure mode, products and theme.</summary>
+/// <summary>Edits the settings: Tenant ID, Client ID, the certificate, secure mode, products and theme.</summary>
 public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly AppConfig _config;
-    private readonly IntPtr _window;
     private readonly ProductPicker _products;
 
-    public SettingsDialog(AppConfig config, IntPtr window, XamlRoot root)
+    public SettingsDialog(AppConfig config, XamlRoot root)
     {
         InitializeComponent();
         _config = config;
-        _window = window;
         XamlRoot = root;
 
         TenantIdBox.Text = config.TenantId ?? string.Empty;
         ClientIdBox.Text = config.ClientId ?? string.Empty;
-        CertificatePathBox.Text = config.CertificatePath ?? string.Empty;
+        FillStoreCertificates(config.CertificateThumbprint);
         ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == config.Theme)
             ?? ThemeBox.Items[0];
-        SecureModeSwitch.IsOn = config.SecureMode == true;
+        SecureModeSwitch.IsOn = config.IsSecure;
         _products = new ProductPicker(config.Products);
         ProductsHost.Content = _products.Panel;
     }
@@ -36,43 +33,41 @@ public sealed partial class SettingsDialog : ContentDialog
     /// <summary>True when Save changed the Tenant ID, Client ID or certificate, so an open connection no longer matches.</summary>
     public bool ConnectionChanged { get; private set; }
 
-    /// <summary>True when Save turned secure mode on, so an open connection must end now.</summary>
-    public bool SecureModeTurnedOn { get; private set; }
+    /// <summary>True when Save changed secure mode, so the Connect button appears or goes, and an open connection may end.</summary>
+    public bool SecureModeChanged { get; private set; }
 
     /// <summary>True when Save changed the products, so the tabs and the permissions needed change too.</summary>
     public bool ProductsChanged { get; private set; }
 
-    /// <summary>Lets the user choose a .pfx file. Returns its path, or null if they cancelled.</summary>
-    public static async System.Threading.Tasks.Task<string?> PickCertificateAsync(IntPtr window)
-    {
-        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        picker.FileTypeFilter.Add(".pfx");
-        picker.FileTypeFilter.Add(".p12");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, window);
-        return (await picker.PickSingleFileAsync())?.Path;
-    }
-
-    private async void Browse_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Lists the certificates of the Windows store whose key is in the TPM or kept by Windows Hello. A saved certificate that is gone stays listed as
+    /// missing, so saving does not drop it silently.
+    /// </summary>
+    private void FillStoreCertificates(string? saved)
     {
         try
         {
-            if (await PickCertificateAsync(_window) is { } path)
+            foreach (var certificate in AppOnlyAuthService.ListStoreCertificates())
             {
-                CertificatePathBox.Text = path;
-                ErrorText.Text = string.Empty;
+                StoreCertificateBox.Items.Add(new ComboBoxItem { Content = certificate.Label, Tag = certificate.Thumbprint });
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException)
         {
-            // An unhandled error would close the app, so the picker's error is shown instead.
-            ErrorText.Text = "Could not open the file picker: " + ex.Message;
+            ErrorText.Text = "Could not read the Windows certificate store: " + ex.Message;
         }
-    }
 
-    private void Clear_Click(object sender, RoutedEventArgs e)
-    {
-        CertificatePathBox.Text = string.Empty;
-        ErrorText.Text = string.Empty;
+        if (StoreCertificateBox.Items.Count == 0 && ErrorText.Text.Length == 0)
+        {
+            ErrorText.Text = "No certificate with its key in the TPM or protected by Windows Hello was found. The setup guide shows how to create one in the TPM.";
+        }
+
+        if (saved is not null && !StoreCertificateBox.Items.OfType<ComboBoxItem>().Any(i => (string)i.Tag == saved))
+        {
+            StoreCertificateBox.Items.Add(new ComboBoxItem { Content = $"Missing, expired or unprotected certificate ({saved})", Tag = saved });
+        }
+
+        StoreCertificateBox.SelectedItem = StoreCertificateBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == saved);
     }
 
     private void OnSave(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -80,13 +75,12 @@ public sealed partial class SettingsDialog : ContentDialog
         // Spaces and invisible characters copied along with the IDs are removed, and shown removed.
         var tenant = TenantIdBox.Text = InputText.Clean(TenantIdBox.Text);
         var client = ClientIdBox.Text = InputText.Clean(ClientIdBox.Text);
-        var path = InputText.Clean(CertificatePathBox.Text);
+        var thumbprint = (StoreCertificateBox.SelectedItem as ComboBoxItem)?.Tag as string;
 
         // Both are part of the sign-in address, so only well-formed values are accepted.
         var problem =
             tenant.Length > 0 && !InputText.IsTenantId(tenant) ? "The Tenant ID must be a GUID or a domain such as contoso.onmicrosoft.com." :
             client.Length > 0 && !InputText.IsObjectId(client, out client) ? "The Client ID must be a GUID, such as 00000000-0000-0000-0000-000000000000." :
-            path.Length > 0 && !File.Exists(path) ? "The certificate file no longer exists. Choose it again." :
             null;
         if (problem is not null)
         {
@@ -95,16 +89,15 @@ public sealed partial class SettingsDialog : ContentDialog
             return;
         }
 
-        var newPath = path.Length > 0 ? path : null;
         ConnectionChanged = tenant != (_config.TenantId ?? string.Empty)
             || client != (_config.ClientId ?? string.Empty)
-            || newPath != _config.CertificatePath;
+            || thumbprint != _config.CertificateThumbprint;
 
         _config.TenantId = tenant;
         _config.ClientId = client;
-        _config.CertificatePath = newPath;
+        _config.CertificateThumbprint = thumbprint;
         _config.Theme = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
-        SecureModeTurnedOn = SecureModeSwitch.IsOn && _config.SecureMode != true;
+        SecureModeChanged = SecureModeSwitch.IsOn != _config.IsSecure;
         _config.SecureMode = SecureModeSwitch.IsOn;
         var products = _products.Selected;
         ProductsChanged = _config.Products is null || !products.OrderBy(p => p).SequenceEqual(_config.Products.OrderBy(p => p));

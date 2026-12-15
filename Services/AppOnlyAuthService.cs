@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
@@ -7,15 +9,45 @@ using Microsoft.Identity.Client;
 
 namespace TenantLens.Services;
 
+/// <summary>How a certificate's private key is protected. Tenant Lens uses only keys that are protected.</summary>
+public enum KeyProtection
+{
+    /// <summary>A key Windows keeps in software without Windows Hello, or one that cannot be checked.</summary>
+    None,
+
+    /// <summary>The key is kept in the PC's TPM chip, so it cannot be copied off the PC.</summary>
+    Tpm,
+
+    /// <summary>The key is kept by Windows Hello, which asks for the user's PIN, face or fingerprint to use it.</summary>
+    WindowsHello
+}
+
+/// <summary>A certificate in the current user's Windows certificate store whose private key is protected.</summary>
+public sealed record StoreCertificate(string Thumbprint, string Subject, DateTime NotAfter, KeyProtection Protection)
+{
+    /// <summary>How the certificate is shown in lists: its name, expiry date, key protection and thumbprint.</summary>
+    public string Label =>
+        $"{Subject} - expires {NotAfter:yyyy-MM-dd} - {(Protection == KeyProtection.Tpm ? "key in TPM" : "Windows Hello")} - {Thumbprint}";
+}
+
 /// <summary>
-/// Signs in as the application, with a certificate from a password-protected .pfx file.
+/// Signs in as the application, with a certificate from the current user's Windows certificate store whose private
+/// key is protected: kept in the PC's TPM, so it cannot be copied off the PC, or kept by Windows Hello, which asks
+/// for the user's PIN, face or fingerprint. No password is needed.
 /// No user signs in: every tab reads the tenant with the app registration's application permissions.
 /// </summary>
 public sealed class AppOnlyAuthService
 {
     public const string GraphResource = "https://graph.microsoft.com";
 
-    private const string NoPrivateKey = "The file has no private key. Choose the .pfx file, not the .cer file.";
+    /// <summary>The Windows key storage provider that creates and keeps keys inside the TPM.</summary>
+    public const string TpmProvider = "Microsoft Platform Crypto Provider";
+
+    /// <summary>
+    /// The Windows Hello key storage provider. Each use of its keys needs the user's Windows Hello gesture; the keys
+    /// are in the TPM when the PC has one and Windows Hello is set to use it.
+    /// </summary>
+    public const string WindowsHelloProvider = "Microsoft Passport Key Storage Provider";
 
     private IConfidentialClientApplication? _app;
     private X509Certificate2? _certificate;
@@ -49,7 +81,7 @@ public sealed class AppOnlyAuthService
         _certificate = certificate;
     }
 
-    /// <summary>Forgets the sign-in and removes the certificate's private key from memory.</summary>
+    /// <summary>Forgets the sign-in and its tokens, and releases the certificate.</summary>
     public void Disconnect()
     {
         _app = null;
@@ -60,7 +92,7 @@ public sealed class AppOnlyAuthService
     /// <param name="resource">For example https://graph.microsoft.com or https://contoso.sharepoint.com</param>
     public async Task<string> GetTokenAsync(string resource, CancellationToken ct)
     {
-        var app = _app ?? throw new InvalidOperationException("Not connected. Select Connect first.");
+        var app = _app ?? throw new InvalidOperationException("Not connected. Run a query to connect.");
 
         // MSAL keeps app tokens in memory and renews them when they expire, which matters for long scans.
         var result = await app.AcquireTokenForClient(new[] { resource.TrimEnd('/') + "/.default" }).ExecuteAsync(ct);
@@ -68,30 +100,96 @@ public sealed class AppOnlyAuthService
     }
 
     /// <summary>
-    /// Loads a certificate with its private key from a .pfx file. The key is kept in memory only, not added
-    /// to the Windows certificate store. Throws CryptographicException for a wrong password or an unusable file.
+    /// The certificates in the current user's store that can sign Tenant Lens in: an RSA private key kept in the TPM
+    /// or by Windows Hello, and not expired. Reading the list opens no key and asks for nothing.
     /// </summary>
-    public static X509Certificate2 LoadCertificate(string path, string password)
+    public static IReadOnlyList<StoreCertificate> ListStoreCertificates() =>
+        WithStore(certificates => Usable(certificates, DateTime.Now, ProtectionOf));
+
+    /// <summary>The usable certificates of a collection: TPM keys first, then by the latest expiry.</summary>
+    internal static IReadOnlyList<StoreCertificate> Usable(
+        X509Certificate2Collection certificates, DateTime now, Func<X509Certificate2, KeyProtection> protection) =>
+        certificates
+            .Where(c => c.HasPrivateKey && c.NotAfter >= now && c.NotBefore <= now && c.GetRSAPublicKey() is not null)
+            .Select(c => new StoreCertificate(c.Thumbprint, c.GetNameInfo(X509NameType.SimpleName, false), c.NotAfter, protection(c)))
+            .Where(c => c.Protection != KeyProtection.None)
+            .OrderBy(c => c.Protection == KeyProtection.Tpm ? 0 : 1)
+            .ThenByDescending(c => c.NotAfter)
+            .ToList();
+
+    /// <summary>How the certificate's private key is protected, from the key storage provider that holds it.</summary>
+    internal static KeyProtection ProtectionOf(X509Certificate2 certificate)
     {
-        // The loader reads only .pfx (PKCS#12) data. A .cer file, chosen by mistake, gets a message that says so.
-        if (X509Certificate2.GetCertContentType(path) != X509ContentType.Pkcs12)
+        try
         {
-            throw new CryptographicException(NoPrivateKey);
+            // Reading which provider holds the key does not use the key, so it never asks for a PIN.
+            using var key = certificate.GetRSAPrivateKey();
+            return ProtectionOf((key as RSACng)?.Key.Provider?.Provider);
+        }
+        catch (CryptographicException)
+        {
+            return KeyProtection.None;
+        }
+    }
+
+    /// <summary>The protection a key storage provider gives its keys.</summary>
+    internal static KeyProtection ProtectionOf(string? provider) =>
+        string.Equals(provider, TpmProvider, StringComparison.OrdinalIgnoreCase) ? KeyProtection.Tpm :
+        string.Equals(provider, WindowsHelloProvider, StringComparison.OrdinalIgnoreCase) ? KeyProtection.WindowsHello :
+        KeyProtection.None;
+
+    /// <summary>
+    /// Opens a certificate from the current user's store by its thumbprint. The key stays where Windows keeps it:
+    /// Tenant Lens only asks Windows to sign with it, and for a Windows Hello key, Windows asks the user first.
+    /// Throws CryptographicException when the certificate is gone, has no private key, has expired or its key is
+    /// neither in the TPM nor kept by Windows Hello.
+    /// </summary>
+    public static X509Certificate2 LoadFromStore(string thumbprint) =>
+        WithStore(certificates => Select(certificates, thumbprint, DateTime.Now, ProtectionOf));
+
+    /// <summary>
+    /// A copy of the certificate with this thumbprint, after checking it. The copy is the caller's to dispose, so the
+    /// collection can be disposed whole.
+    /// </summary>
+    internal static X509Certificate2 Select(
+        X509Certificate2Collection certificates, string thumbprint, DateTime now, Func<X509Certificate2, KeyProtection> protection)
+    {
+        var found = certificates.FirstOrDefault(c => string.Equals(c.Thumbprint, thumbprint, StringComparison.OrdinalIgnoreCase))
+            ?? throw new CryptographicException(
+                "The certificate is no longer in your Windows certificate store (Current User > Personal). Choose another one in Settings.");
+        if (!found.HasPrivateKey)
+        {
+            throw new CryptographicException("The certificate in the Windows store has no private key. Choose another one in Settings.");
+        }
+        if (found.NotAfter < now)
+        {
+            throw new CryptographicException($"The certificate expired on {found.NotAfter:yyyy-MM-dd}. Create a new one.");
+        }
+        if (protection(found) == KeyProtection.None)
+        {
+            throw new CryptographicException(
+                "The certificate's key is neither in the TPM nor protected by Windows Hello. Create a certificate with its key in the TPM, as the setup guide shows.");
         }
 
-        var certificate = X509CertificateLoader.LoadPkcs12FromFile(path, password, X509KeyStorageFlags.EphemeralKeySet);
-        if (!certificate.HasPrivateKey)
-        {
-            certificate.Dispose();
-            throw new CryptographicException(NoPrivateKey);
-        }
-        if (certificate.NotAfter < DateTime.Now)
-        {
-            var expired = certificate.NotAfter;
-            certificate.Dispose();
-            throw new CryptographicException($"The certificate expired on {expired:yyyy-MM-dd}. Create a new one.");
-        }
+        return new X509Certificate2(found);
+    }
 
-        return certificate;
+    /// <summary>Runs a function on the certificates of the current user's personal store, then disposes them.</summary>
+    private static T WithStore<T>(Func<X509Certificate2Collection, T> use)
+    {
+        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+        store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+        var certificates = store.Certificates;
+        try
+        {
+            return use(certificates);
+        }
+        finally
+        {
+            foreach (var certificate in certificates)
+            {
+                certificate.Dispose();
+            }
+        }
     }
 }

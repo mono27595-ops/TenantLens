@@ -11,14 +11,25 @@ Every tab only reads. Tenant Lens sends nothing but GET requests to Microsoft Gr
 - Values that cannot be a valid address, name or ID are rejected before anything is sent to the tenant.
 - Press **Enter** in a search box to search.
 
+## Certificate
+
+Tenant Lens signs in with the certificate of its app registration, from your Windows certificate store, whose private key is protected (setup in [Secure Entra ID setup, step 2](entra-setup.md#2-create-the-certificate)):
+
+- **Key in TPM** (recommended): the key is in the PC's TPM and can never leave it.
+- **Windows Hello**: the key is kept by Windows Hello, which asks for your PIN, face or fingerprint at each connection: in secure mode before every query, and during a long query about once an hour.
+
+Choose it under **Settings > Certificate in the Windows store**. The list shows only certificates of your Windows account with such a key that have not expired, TPM keys first, each with its expiry date, protection and thumbprint. If none is chosen yet, the first query asks for one.
+
+Connecting needs no password, and Tenant Lens never gets the key: it only asks Windows to sign with it. Only the certificate's thumbprint is saved. `.pfx` files are not supported.
+
 ## Secure mode
 
 At the first start, after the products, Tenant Lens asks how long a connection should last:
 
-- **Stay connected** (the default): you enter the certificate password once, and Tenant Lens stays connected until you select **Connected > Disconnect** or close the app.
-- **Secure mode**: Tenant Lens disconnects as soon as a query finishes, and forgets the opened certificate and its sign-in tokens. The next query asks for the password again. When queries on several tabs run at the same time, it disconnects after the last one finishes, so none is cut off.
+- **Secure mode** (the default): every query connects when it starts and disconnects when it finishes, and Tenant Lens forgets the sign-in and its tokens. There is no Connect button. When queries on several tabs run at the same time, it disconnects after the last one finishes, so none is cut off.
+- **Stay connected**: select **Connect** at the top right once, or just run a query, and Tenant Lens stays connected until you select **Connected > Disconnect** or close the app.
 
-Secure mode limits how long the certificate's private key is open in memory, and keeps an unattended PC from querying the tenant. Use it on shared PCs, or when you often step away between queries. Change it in **Settings > Connection**; turning it on there ends an open connection at once. In neither mode is the password saved.
+Secure mode keeps no token in memory between queries, so an unattended PC holds no open connection to the tenant. Change it in **Settings > Connection**; turning it on there ends an open connection at once.
 
 ## Products
 

@@ -5,7 +5,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 ## Tech stack
 - C# (`LangVersion` latest, nullable enabled) on .NET 10, SDK pinned to `10.0.405` in `global.json`
 - WinUI 3 / Windows App SDK 2.7, unpackaged (`WindowsPackageType=None`), `win-x64` only
-- MSAL (`Microsoft.Identity.Client`) for app-only certificate auth; no client secret, no user sign-in
+- MSAL (`Microsoft.Identity.Client`) for app-only certificate auth; no client secret, no user sign-in. The certificate comes only from the current user's Windows store, with its key in the TPM (recommended) or kept by the Windows Hello key provider (no password, no `.pfx` files, no unprotected software keys)
 - Graph is called with raw `HttpClient` plus `System.Text.Json`; there is no Graph SDK
 - Graph **beta** (`https://graph.microsoft.com/beta/`) is used by the Intune assignments tab, the Health check and the User checker
 - Windows App SDK stays at the runtime version winget offers (`winget install -e --id Microsoft.WindowsAppRuntime.2`); a newer one stops the app from starting on machines set up from the README
@@ -66,10 +66,11 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Data stays on the user's machine and is never sent to third-party services
 - Exchange Online, Security & Compliance and Teams PowerShell are not used: their REST endpoints are undocumented POST calls, which the read-only rule excludes
 - Requires Windows 10 1809 (build 17763) or later: keep `TargetPlatformMinVersion` at `10.0.17763.0`
+- Requires a certificate whose key is in a TPM 2.0 or kept by Windows Hello, and Windows Hello set up for the Windows account that runs the app
 
 ## Security constraints
-- Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert path, theme, products, secure mode)
-- Secure mode: every query that connects calls `QueryStarted()` after `EnsureConnectedAsync` and `QueryEnded()` in its `finally`, so the connection ends after the last running query
+- Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert thumbprint, theme, products, secure mode)
+- Secure mode (the default; no Connect button): every query that connects calls `QueryStarted()` after `EnsureConnectedAsync` and `QueryEnded()` in its `finally`, so the connection ends after the last running query
 - `error.log` (written by `CrashReport`) holds only each error's type, HResult and stack trace: never its message, which can quote tenant data, nor search results or credentials
 - Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care
 

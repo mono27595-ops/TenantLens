@@ -37,6 +37,8 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 ## Prerequisites
 
 - Windows 10 1809 or later (x64)
+- A certificate whose key is protected: in a TPM 2.0 chip that is ready for use (check with `tpm.msc`; recommended, and the setup guide creates one), or by Windows Hello
+- Windows Hello (PIN, face or fingerprint) set up for the Windows account that runs Tenant Lens, in **Settings > Accounts > Sign-in options**. Anyone signed in as that account can use the certificate, so the account must be protected by Windows Hello
 - .NET 10 Runtime (x64):
 
   Download the installer: [dotnet-runtime-win-x64.exe](https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe)
@@ -59,18 +61,18 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 
 ## Configuration
 
-In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate and read-only **application** permissions.
+In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate whose key is in the PC's TPM or protected by Windows Hello, and read-only **application** permissions (see [Prerequisites](#prerequisites)).
 
 See the [Secure Entra ID setup](docs/entra-setup.md) for configuration steps and details on the permissions needed for each function.
 
 ## Run
 
 1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide, and Tenant Lens asks which Microsoft products your tenant uses. It then hides the tabs and checks for products you do not use, and lists exactly the permissions the app registration needs. You can change the products later in Settings.
-2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
-3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate. In **secure mode** (chosen at the first start, or in Settings), Tenant Lens disconnects after every query and asks for the password again before the next one.
-4. Run a search. [Features](docs/features.md) describes each tab, its results and its limits.
+2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate from the Windows certificate store. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate's key stays in the TPM or with Windows Hello, and no password is needed.
+3. Run a search. In **secure mode**, the default, each query connects when it starts and disconnects when it finishes, and there is no Connect button. If you chose **Stay connected** (at the first start, or in Settings), select **Connect** at the top right, or just run a query; the button shows **Connected** when the tenant accepts the certificate. If no certificate is chosen yet, the first query asks for one.
+4. [Features](docs/features.md) describes each tab, its results and its limits.
 
-To disconnect, select **Connected** and then **Disconnect**. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. The certificate's key is kept in memory only while connected.
+With **Stay connected**, select **Connected** and then **Disconnect** to disconnect. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. Tenant Lens never gets the certificate's key: it asks Windows to sign with it.
 
 Select **About** (the ⓘ icon at the top right) to see the version, the author and a link to this repository.
 
