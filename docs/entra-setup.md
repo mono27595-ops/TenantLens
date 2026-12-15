@@ -69,7 +69,7 @@ Tenant Lens lists the permissions for the products your tenant uses when it firs
 
 Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Health check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need.
 
-[Features](features.md#why-each-permission-is-needed) explains why each permission is needed.
+[Features](features.md) explains, in the **Permissions** part of each tab, why each permission is needed.
 
 | API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Health check | User checker |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

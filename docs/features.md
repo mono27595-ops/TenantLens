@@ -95,6 +95,11 @@ An object found by several queries is listed once. If it uses the address as an 
 - Only users and groups are searched, not mail contacts or public folders.
 - The address must be complete: parts of an address do not match.
 
+### Permissions
+
+- **`User.Read.All`**: finds users whose email address, alias (`proxyAddresses`, `otherMails`) or UPN is the searched address.
+- **`Group.Read.All`**: finds groups whose email address or alias is the searched address.
+
 ## Intune assignments
 
 Lists every Intune item assigned to one group. The Intune admin center shows assignments per item, not per group, so without this tab you would have to open every policy and app.
@@ -151,6 +156,14 @@ For example, `Included · Required · exclude filter`.
 - The Graph beta API can change without notice. It is used because several Intune item types are not available in v1.0.
 - Application permissions are not limited by Intune roles or scope tags, so every item in the tenant is searched.
 - If an area cannot be read, the warning bar names it with the error, and the other areas are still shown. When Graph is busy (throttling), each request is retried up to four times first.
+
+### Permissions
+
+- **`Group.Read.All`**: finds the group by name or object ID, and suggests similar names when none matches.
+- **`DeviceManagementApps.Read.All`**: apps, app configuration and app protection policies, iOS provisioning profiles, eBooks and policy sets, with their assignments.
+- **`DeviceManagementConfiguration.Read.All`**: configuration profiles, settings catalog, administrative templates, endpoint security, compliance policies and Windows update profiles, with their assignments.
+- **`DeviceManagementScripts.Read.All`**: PowerShell scripts, remediations, macOS shell scripts and custom attributes, with their assignments. It can also read the contents of scripts.
+- **`DeviceManagementServiceConfig.Read.All`**: Autopilot profiles, enrollment configurations, Apple enrollment profiles, terms and conditions and Company Portal branding, with their assignments.
 
 ## SharePoint access
 
@@ -225,6 +238,14 @@ When an item gives access in several ways, each one is on its own line. For a **
 - If a site, library, item or SharePoint group cannot be read, the warning bar lists it (up to 100 entries) with the error, and the rest of the results are still shown. A SharePoint group whose members are hidden from others cannot be read.
 - An item deleted while the search runs is skipped without a warning.
 
+### Permissions
+
+- **`User.Read.All`**: finds the person by UPN, email address or object ID.
+- **`Group.Read.All`**: reads which groups each of the person's groups belongs to, to show nested membership.
+- **`Directory.Read.All`**: lists the groups the person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All`.
+- **Graph `Sites.Read.All`**: lists every site, its document libraries, folders and files, and the permissions on each. It also allows reading file contents, which Tenant Lens never does.
+- **SharePoint `Sites.Read.All`**: reads each site's admins and the members of its SharePoint groups, which Microsoft Graph does not provide.
+
 ## Cleanup report
 
 Lists users, devices and groups that may no longer be needed, so you can review them before removing them. The admin centers show this per object, or only in separate reports. This tab brings the four common checks together in one list.
@@ -270,6 +291,15 @@ The same device often appears twice, once as an Entra device and once as an Intu
 - The tab reads every user, device and group in the tenant, so in a large tenant the search can take a few minutes.
 - If an option cannot be read, for example sign-in dates without an Entra ID P1 licence, the warning bar names it with the error, and the other options are still listed.
 
+### Permissions
+
+Each option needs only its own permissions:
+
+- **Inactive users:** **`User.Read.All`** lists every user, with when the account was created and whether it is enabled. **`AuditLog.Read.All`** adds each user's last sign-in date (`signInActivity`), which also needs Entra ID P1 or P2. It can read all sign-in and audit logs; Tenant Lens reads only the date.
+- **Empty groups:** **`Group.Read.All`** lists every group and whether it has members.
+- **Inactive Entra devices:** **`Device.Read.All`** lists every Entra device with its last sign-in date.
+- **Inactive Intune devices:** **`DeviceManagementManagedDevices.Read.All`** lists every Intune device with the date it last checked in.
+
 ## User requests
 
 Lists what users asked admins for, in one table, so nothing waits unanswered in an admin center you do not check often. Choose the kinds of request, then select **Search**. It lists the requests of the last 30 days, and pending ones of any age, with the pending ones first.
@@ -300,6 +330,14 @@ A request is pending while an admin still has to act on it: an app consent reque
 - App consent requests exist only when the admin consent workflow is turned on. The Health check reports it when it is off.
 - PIM role activation requests are not listed: Microsoft allows an app to read them only with a ReadWrite permission, which goes against the read-only principle.
 - Licence requests from the Microsoft 365 admin center, Teams app requests and SharePoint access requests have no API that Tenant Lens can read.
+
+### Permissions
+
+Each option needs only its own permission:
+
+- **App consent:** **`ConsentRequest.Read.All`** reads requests from users to approve an app, with the permissions asked for and the user's reason.
+- **Reported emails:** **`ThreatSubmission.Read.All`** reads emails users reported: subject, sender, recipient, the category they chose and Microsoft's verdict, not the message content.
+- **Access packages:** **`EntitlementManagement.Read.All`** reads access package requests with the requestor's justification. It can also read every catalog, access package and assignment.
 
 ## Health check
 
@@ -398,6 +436,28 @@ Exchange Online, Security & Compliance and Teams settings are not checked. For a
 
 Checks that need someone's judgement are not automated, such as whether the emergency access accounts are tested, or whether a backup restore was tested.
 
+### Permissions
+
+Each check needs only its own permissions; a check whose permission is missing shows **n/a** and names it.
+
+- **`Application.Read.All`**: app secrets and certificates, SAML signing certificates, high-privilege apps, apps without owners, unverified publishers, app credentials added recently.
+- **`DelegatedPermissionGrant.Read.All`**: high-privilege apps with delegated consent.
+- **`Policy.Read.All`**: Conditional Access checks (MFA, legacy authentication, phishing-resistant MFA for admins, device code, risk policies, report-only policies), guest invitations and access, app registration and tenant creation by users, cross-tenant access defaults, user consent and the admin consent workflow.
+- **`RoleManagement.Read.Directory`**: Global Administrators, permanent privileged roles, disabled and synced admins, and admin roles given to groups.
+- **`AuditLog.Read.All`**: MFA registration, stale users and app credentials added recently. It can read all sign-in and audit logs.
+- **`User.Read.All`**, **`Group.Read.All`**, **`Device.Read.All`**: sync errors, disabled accounts, stale users and devices, group owners, dynamic groups and group licensing errors.
+- **`Organization.Read.All`**, **`OnPremDirectorySynchronization.Read.All`**, **`Domain.Read.All`**: directory sync, password hash sync, domains, email DNS records and technical contacts.
+- **`IdentityRiskyUser.Read.All`**, **`IdentityRiskyServicePrincipal.Read.All`**: risky users and service principals.
+- **`DeviceManagementServiceConfig.Read.All`**, **`DeviceManagementApps.Read.All`**, **`DeviceManagementConfiguration.Read.All`**: Apple tokens, Intune connectors and partners, compliance settings and unassigned policies.
+- **`DeviceManagementManagedDevices.Read.All`**: compliance, check-in, BitLocker, Windows 10, duplicate devices, Autopilot and Defender onboarding.
+- **`BitlockerKey.ReadBasic.All`**: whether recovery keys are stored in Entra ID. It reads only key IDs, never the keys.
+- **`DeviceLocalCredential.ReadBasic.All`**: Windows LAPS coverage. It reads only device IDs, never the passwords.
+- **`SecurityIncident.Read.All`**, **`SecurityEvents.Read.All`**, **`SecurityIdentitiesSensors.Read.All`**: open incidents, Secure Score and its improvement actions, and Defender for Identity sensors.
+- **`DirectoryRecommendations.Read.All`**: Entra ID recommendations.
+- **`SharePointTenantSettings.Read.All`**: the tenant sharing level.
+- **`LicenseAssignment.Read.All`**, **`ServiceHealth.Read.All`**, **`ServiceMessage.Read.All`**: licences and subscriptions, service health and Message center.
+- **WindowsDefenderATP `Machine.Read.All`**, **`Vulnerability.Read.All`**, **`SecurityRecommendation.Read.All`**: device onboarding and sensors, exploited vulnerabilities, and Defender security recommendations.
+
 ## User checker
 
 Looks for problems around one person: their account, their sign-ins, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Health check tab. The **Source** column shows whether it is about the account or a device.
@@ -439,49 +499,19 @@ Sign-in logs need a Microsoft Entra ID P1 licence; without it, those checks show
 - **Devices that are only registered in Entra ID** and not managed by Intune.
 - **Litigation hold, retention holds and a block on sending set in Exchange.** They are only available through Exchange Online PowerShell. A user restricted from sending because of spam is reported through the incidents check, as Defender raises an alert for it.
 
-## Why each permission is needed
+### Permissions
 
-The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-add-the-permissions). This is what Tenant Lens reads with each one. All are read-only.
+Each check needs only its own permissions; a check whose permission is missing shows **n/a** and names it.
 
-- **`User.Read.All`**: Users: email addresses and aliases, when each account was created, whether it is enabled, licences and sync errors. In the Cleanup report, only the inactive users option needs it.
-- **`Group.Read.All`**: Groups, their members and owners, nested groups, dynamic groups and group licensing errors. In the Cleanup report, only the empty groups option needs it.
-- **`Directory.Read.All`**: The groups a person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All`.
-- **`Device.Read.All`**: Entra devices and their last sign-in date. In the Cleanup report, only the inactive Entra devices option needs it.
-- **`AuditLog.Read.All`**: Last sign-in dates and MFA registration (Entra ID P1), sign-in logs, password and MFA changes, and apps given new credentials. It can read all sign-in and audit logs. In the Cleanup report, only the inactive users option needs it.
-- **`Application.Read.All`**: App registrations and enterprise apps: expiring secrets and certificates, SAML certificates, high-privilege apps, owners and publishers.
-- **`DelegatedPermissionGrant.Read.All`**: Consent given to apps, by admins and by users.
-- **`Policy.Read.All`**: Conditional Access, security defaults, and guest, consent and cross-tenant access settings.
-- **`RoleManagement.Read.Directory`**: Admin roles and their holders, also through groups, and PIM.
-- **`Organization.Read.All`**: Organization profile and technical contacts.
-- **`OnPremDirectorySynchronization.Read.All`**: Directory sync and password hash sync settings.
-- **`Domain.Read.All`**: Domains and their email DNS records, and which inbox rules forward outside the organization.
-- **`LicenseAssignment.Read.All`**: Licences and subscriptions.
-- **`ServiceHealth.Read.All`**: Microsoft 365 service incidents.
-- **`ServiceMessage.Read.All`**: Message center posts.
-- **`SecurityEvents.Read.All`**: Secure Score and its improvement actions.
-- **`DirectoryRecommendations.Read.All`**: Entra ID recommendations (Entra admin center, **Overview > Recommendations**).
-- **`IdentityRiskyUser.Read.All`**: Risky users (Entra ID P2).
-- **`IdentityRiskyServicePrincipal.Read.All`**: Risky service principals (Workload ID Premium).
-- **`DeviceManagementApps.Read.All`**: Intune apps, app configuration and protection policies, eBooks and policy sets, with their assignments; Apple VPP tokens; app install status.
-- **`DeviceManagementConfiguration.Read.All`**: Configuration profiles, settings catalog, administrative templates, endpoint security and compliance policies, with their assignments and status on devices.
-- **`DeviceManagementScripts.Read.All`**: PowerShell and shell scripts, remediations and custom attributes, with their assignments and contents.
-- **`DeviceManagementServiceConfig.Read.All`**: Autopilot and enrollment profiles, terms and conditions, Apple tokens and Intune connectors.
-- **`DeviceManagementManagedDevices.Read.All`**: Intune devices: last check-in, compliance, encryption and Defender antivirus state. In the Cleanup report, only the inactive Intune devices option needs it.
-- **`BitlockerKey.ReadBasic.All`**: Whether BitLocker recovery keys are stored in Entra ID: key IDs only, never the keys.
-- **`DeviceLocalCredential.ReadBasic.All`**: Windows LAPS coverage: device IDs only, never the passwords.
-- **`Sites.Read.All`**: Every site, its document libraries, folders and files, and the permissions on each.
-- **SharePoint `Sites.Read.All`**: Each site's admins and the members of its SharePoint groups, which Microsoft Graph does not provide.
-- **`SharePointTenantSettings.Read.All`**: The tenant sharing level.
-- **`ExchangeMessageTrace.Read.All`**: Message trace: senders, recipients, subjects and delivery status, not message content. Needs the setup step below.
-- **`MailboxSettings.Read`**: Inbox rules and mailbox settings such as automatic replies, not mail.
-- **`ThreatSubmission.Read.All`**: Emails users reported with the Report button: subject, sender, recipient, category and verdict, not the content. In User requests, only the reported emails option needs it.
-- **`ConsentRequest.Read.All`**: Requests from users to approve an app, with the user's reason. They exist only when the [admin consent workflow](https://learn.microsoft.com/entra/identity/enterprise-apps/configure-admin-consent-workflow) is on. In User requests, only the app consent option needs it.
-- **`EntitlementManagement.Read.All`**: Access package requests and their justifications. It can also read every catalog, access package and assignment. In User requests, only the access packages option needs it.
-- **`SecurityIncident.Read.All`**: Open Defender XDR incidents.
-- **`SecurityAlert.Read.All`**: The alerts in each incident, to find the user.
-- **`SecurityIdentitiesSensors.Read.All`**: Defender for Identity sensor health.
-- **`eDiscovery.Read.All`**: eDiscovery holds on a mailbox. It can also read cases, searches and results.
-- **WindowsDefenderATP `Machine.Read.All`**: Devices in Defender for Endpoint: onboarding, sensors and isolation.
-- **WindowsDefenderATP `Vulnerability.Read.All`**: Vulnerabilities with known exploits.
-- **WindowsDefenderATP `Alert.Read.All`**: Open alerts on the user's devices.
-- **WindowsDefenderATP `SecurityRecommendation.Read.All`**: Defender security recommendations.
+- **`User.Read.All`**: the account, sign-in allowed, licences and directory sync.
+- **`Group.Read.All`**, **`RoleManagement.Read.Directory`**: admin roles, also through groups.
+- **`AuditLog.Read.All`**: sign-in logs and new countries (Entra ID P1), failed directory changes, and password and MFA changes.
+- **`DelegatedPermissionGrant.Read.All`**, **`Application.Read.All`**: apps the user consented to.
+- **`Domain.Read.All`**: which inbox rules forward outside the organization.
+- **`IdentityRiskyUser.Read.All`**: the user's risk level (Entra ID P2).
+- **`DeviceManagementManagedDevices.Read.All`**, **`DeviceManagementConfiguration.Read.All`**, **`DeviceManagementApps.Read.All`**: the user's Intune devices, their compliance, profiles, app installs, encryption and Defender antivirus state.
+- **`ExchangeMessageTrace.Read.All`**: failed or blocked mail, from the message trace: senders, recipients, subjects and delivery status, not message content. It needs a one-time setup step in the tenant (see the [setup guide](entra-setup.md#4-add-the-permissions)).
+- **`MailboxSettings.Read`**: suspicious inbox rules. It reads every user's inbox rules and mailbox settings, such as automatic replies, but not their mail.
+- **`SecurityIncident.Read.All`**, **`SecurityAlert.Read.All`**: open incidents involving the user, found through the alerts in each incident.
+- **`eDiscovery.Read.All`**: eDiscovery holds. It can also read the cases, searches and results in Purview eDiscovery.
+- **WindowsDefenderATP `Machine.Read.All`**, **`Vulnerability.Read.All`**, **`Alert.Read.All`**: the user's devices in Defender for Endpoint, their exploited vulnerabilities and open alerts.
