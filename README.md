@@ -67,7 +67,7 @@ See the [Secure Entra ID setup](docs/entra-setup.md) for configuration steps and
 
 1. Open `TenantLens.exe`. The whole app is in this one file, so you can keep it in any folder. At the first start, a welcome message links to the setup guide, and Tenant Lens asks which Microsoft products your tenant uses. It then hides the tabs and checks for products you do not use, and lists exactly the permissions the app registration needs. You can change the products later in Settings.
 2. Select **Settings** (the gear icon at the top right), enter the Tenant ID and Client ID of the app registration and choose the certificate's `.pfx` file. Settings are saved in `%LOCALAPPDATA%\TenantLens\config.json`. The certificate password is never saved.
-3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate.
+3. Select **Connect** at the top right and enter the certificate's password. If no certificate file is chosen yet, Connect asks for it first. The button shows **Connected** when the tenant accepts the certificate. In **secure mode** (chosen at the first start, or in Settings), Tenant Lens disconnects after every query and asks for the password again before the next one.
 4. Run a search. [Features](docs/features.md) describes each tab, its results and its limits.
 
 To disconnect, select **Connected** and then **Disconnect**. Closing the app, or changing the Tenant ID, Client ID or certificate in Settings, also disconnects it. The certificate's key is kept in memory only while connected.

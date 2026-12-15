@@ -11,6 +11,15 @@ Every tab only reads. Tenant Lens sends nothing but GET requests to Microsoft Gr
 - Values that cannot be a valid address, name or ID are rejected before anything is sent to the tenant.
 - Press **Enter** in a search box to search.
 
+## Secure mode
+
+At the first start, after the products, Tenant Lens asks how long a connection should last:
+
+- **Stay connected** (the default): you enter the certificate password once, and Tenant Lens stays connected until you select **Connected > Disconnect** or close the app.
+- **Secure mode**: Tenant Lens disconnects as soon as a query finishes, and forgets the opened certificate and its sign-in tokens. The next query asks for the password again. When queries on several tabs run at the same time, it disconnects after the last one finishes, so none is cut off.
+
+Secure mode limits how long the certificate's private key is open in memory, and keeps an unattended PC from querying the tenant. Use it on shared PCs, or when you often step away between queries. Change it in **Settings > Connection**; turning it on there ends an open connection at once. In neither mode is the password saved.
+
 ## Products
 
 At the first start, Tenant Lens asks which Microsoft products the tenant uses: Entra ID P1 and P2, Workload ID Premium, Entra Connect or Cloud Sync, Intune, SharePoint and OneDrive, Exchange Online, Defender for Endpoint, Defender XDR incidents, Defender for Identity and Purview eDiscovery. Microsoft Entra ID is always included.

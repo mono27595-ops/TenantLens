@@ -9,7 +9,7 @@ using Windows.Storage.Pickers;
 
 namespace TenantLens.Views;
 
-/// <summary>Edits the connection settings: Tenant ID, Client ID and the certificate file.</summary>
+/// <summary>Edits the settings: Tenant ID, Client ID, the certificate file, secure mode, products and theme.</summary>
 public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly AppConfig _config;
@@ -28,12 +28,16 @@ public sealed partial class SettingsDialog : ContentDialog
         CertificatePathBox.Text = config.CertificatePath ?? string.Empty;
         ThemeBox.SelectedItem = ThemeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == config.Theme)
             ?? ThemeBox.Items[0];
+        SecureModeSwitch.IsOn = config.SecureMode == true;
         _products = new ProductPicker(config.Products);
         ProductsHost.Content = _products.Panel;
     }
 
     /// <summary>True when Save changed the Tenant ID, Client ID or certificate, so an open connection no longer matches.</summary>
     public bool ConnectionChanged { get; private set; }
+
+    /// <summary>True when Save turned secure mode on, so an open connection must end now.</summary>
+    public bool SecureModeTurnedOn { get; private set; }
 
     /// <summary>True when Save changed the products, so the tabs and the permissions needed change too.</summary>
     public bool ProductsChanged { get; private set; }
@@ -100,6 +104,8 @@ public sealed partial class SettingsDialog : ContentDialog
         _config.ClientId = client;
         _config.CertificatePath = newPath;
         _config.Theme = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
+        SecureModeTurnedOn = SecureModeSwitch.IsOn && _config.SecureMode != true;
+        _config.SecureMode = SecureModeSwitch.IsOn;
         var products = _products.Selected;
         ProductsChanged = _config.Products is null || !products.OrderBy(p => p).SequenceEqual(_config.Products.OrderBy(p => p));
         _config.Products = products;

@@ -62,7 +62,30 @@ public sealed class AppConfigTests : IDisposable
 
         var json = JsonNode.Parse(File.ReadAllText(_file))!.AsObject();
 
-        Assert.Equal(new[] { "TenantId", "ClientId", "CertificatePath", "Theme", "Products" }, json.Select(p => p.Key));
+        Assert.Equal(new[] { "TenantId", "ClientId", "CertificatePath", "Theme", "Products", "SecureMode" }, json.Select(p => p.Key));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Secure_mode_is_saved_and_loaded(bool secure)
+    {
+        new AppConfig { SecureMode = secure }.Save(_file);
+
+        Assert.Equal(secure, AppConfig.Load(_file).SecureMode);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"SecureMode":null}""")]
+    [InlineData("""{"SecureMode":"yes"}""")]
+    [InlineData("""{"SecureMode":1}""")]
+    public void Secure_mode_not_chosen_or_not_a_boolean_is_asked_for_again(string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        File.WriteAllText(_file, json);
+
+        Assert.Null(AppConfig.Load(_file).SecureMode);
     }
 
     [Fact]

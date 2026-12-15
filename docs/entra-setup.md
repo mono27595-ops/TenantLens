@@ -179,11 +179,12 @@ PIM role activation requests are not listed: Microsoft allows an app to read the
 1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start), enter the Tenant ID and Client ID from step 1, choose `TenantLens.pfx` under **Certificate file** and select **Save**.
 2. Select **Connect** and enter the certificate's password. The button shows **Connected** when the tenant accepts the certificate.
 
-The password is never saved. Tenant Lens asks for it at every connection, and keeps the certificate's key in memory only until you disconnect or close the app.
+The password is never saved. Tenant Lens asks for it at every connection, and keeps the certificate's key in memory only until you disconnect or close the app. In **secure mode**, chosen at the first start or in **Settings > Connection**, it disconnects after every query, so you enter the password before each one.
 
 ## 6. Limit the risk
 
 - Use the certificate only on the admin's own PC, and only for this app.
+- Turn on **secure mode** (**Settings > Connection**) on PCs that others use, or when you leave the PC unlocked between queries: the opened certificate is then forgotten after every query.
 - If you have Microsoft Entra Workload ID, create a Conditional Access policy for workload identities that allows this app only from your organization's network.
 - Review the app's sign-ins under **Sign-in logs > Service principal sign-ins**.
 - When Tenant Lens is not needed for a while, delete the certificate from the app registration and add it again when needed.

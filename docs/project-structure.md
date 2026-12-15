@@ -68,7 +68,7 @@ TenantLens/
 | `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for every tab except SharePoint access, which has its own retry for SharePoint and `$batch`: follows next pages on Graph only, retries throttled requests. |
 | `AccessMatcher.cs` | Decides whether a SharePoint permission applies to the person, and how. |
 | `InputText.cs` | Cleans and checks typed or pasted values before they are used in a query. |
-| `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`. |
+| `AppConfig.cs` | Saves and loads the settings in `%LOCALAPPDATA%\TenantLens\config.json`: IDs, certificate path, theme, products and secure mode. |
 | `XlsxWriter.cs` | Writes results to an `.xlsx` file, every cell as text. |
 
 ## Docs

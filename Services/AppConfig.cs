@@ -10,7 +10,8 @@ namespace TenantLens.Services;
 /// <summary>
 /// Remembers the connection settings between launches, in %LOCALAPPDATA%\TenantLens\config.json.
 /// The Tenant ID, Client ID and certificate path are not secrets. The certificate password is never saved:
-/// it is asked for at every connection, so the .pfx file alone cannot be used.
+/// it is asked for at every connection, so the .pfx file alone cannot be used. In secure mode a connection lasts
+/// one query.
 /// </summary>
 public sealed class AppConfig
 {
@@ -26,6 +27,12 @@ public sealed class AppConfig
     /// so the app asks at start.
     /// </summary>
     public List<string>? Products { get; set; }
+
+    /// <summary>
+    /// Secure mode: the connection lasts one query, so the certificate password is asked for before every query and
+    /// the opened certificate is not kept in memory between them. Null until the admin has chosen, so the app asks at start.
+    /// </summary>
+    public bool? SecureMode { get; set; }
 
     /// <summary>True when there was no settings file yet, so the app has not been started on this PC before.</summary>
     public bool IsFirstRun { get; private init; }
@@ -55,6 +62,9 @@ public sealed class AppConfig
                     Theme = (string?)json[nameof(Theme)] is ("Light" or "Dark") and var theme ? theme : "System",
                     Products = json[nameof(Products)] is JsonArray products
                         ? Services.Products.Known(products.Select(p => p?.GetValueKind() == JsonValueKind.String ? (string?)p : null).OfType<string>())
+                        : null,
+                    SecureMode = json[nameof(SecureMode)] is JsonValue secure && secure.GetValueKind() is JsonValueKind.True or JsonValueKind.False
+                        ? secure.GetValue<bool>()
                         : null
                 };
 
@@ -88,7 +98,8 @@ public sealed class AppConfig
                 [nameof(ClientId)] = ClientId,
                 [nameof(CertificatePath)] = CertificatePath,
                 [nameof(Theme)] = Theme,
-                [nameof(Products)] = Products is null ? null : new JsonArray(Products.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray())
+                [nameof(Products)] = Products is null ? null : new JsonArray(Products.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()),
+                [nameof(SecureMode)] = SecureMode is { } secure ? JsonValue.Create(secure) : null
             };
             File.WriteAllText(filePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }

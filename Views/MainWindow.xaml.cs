@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
     private readonly AppOnlyAuthService _appAuth = new();
     private CancellationTokenSource? _sharePointScan;
     private bool _connecting;
+    private int _queries;
     private RectInt32 _titleBarPassthrough;
 
     private const string Author = "Łukasz \"Mono\" Gryz";
@@ -90,7 +91,7 @@ public sealed partial class MainWindow : Window
         ConfigureWindow();
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
         ApplyTheme();
-        if (_config.IsFirstRun || _config.Products is null)
+        if (_config.IsFirstRun || _config.Products is null || _config.SecureMode is null)
         {
             RootGrid.Loaded += OnFirstLoaded;
         }
@@ -109,6 +110,10 @@ public sealed partial class MainWindow : Window
             if (_config.Products is null)
             {
                 await ChooseProductsAsync();
+            }
+            if (_config.SecureMode is null)
+            {
+                await ChooseSecureModeAsync();
             }
             if (openSettings)
             {
@@ -183,6 +188,52 @@ public sealed partial class MainWindow : Window
         _config.Save();
         ApplyProducts();
         await ShowPermissionsAsync();
+    }
+
+    /// <summary>Asks whether to stay connected or to connect for each query (secure mode), and saves the answer.</summary>
+    private async Task ChooseSecureModeAsync()
+    {
+        var stay = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                Text = "Stay connected: enter the certificate password once, and stay connected until you disconnect or close the app.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            IsChecked = true
+        };
+        var secure = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                Text = "Secure mode: disconnect after every query, so the opened certificate is never kept between queries. You enter its password before each one.",
+                TextWrapping = TextWrapping.Wrap
+            }
+        };
+        AutomationProperties.SetName(stay, "Stay connected");
+        AutomationProperties.SetName(secure, "Secure mode");
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 460 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "The certificate password is never saved. Choose how long a connection lasts; you can change it later in Settings.",
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
+        });
+        panel.Children.Add(stay);
+        panel.Children.Add(secure);
+
+        var dialog = new ContentDialog
+        {
+            Title = "How should Tenant Lens connect?",
+            Content = panel,
+            PrimaryButtonText = "Continue",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme
+        };
+        await dialog.ShowAsync();
+        _config.SecureMode = secure.IsChecked == true;
+        _config.Save();
     }
 
     /// <summary>Lists the permissions the chosen products need, with a button that copies the list.</summary>
@@ -427,6 +478,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         SetBusy(true, "Searching tenant...");
         try
@@ -450,6 +502,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             SetBusy(false, null);
+            QueryEnded();
         }
     }
 
@@ -660,7 +713,9 @@ public sealed partial class MainWindow : Window
         var panel = new StackPanel { Spacing = 12, MinWidth = 400 };
         panel.Children.Add(new TextBlock
         {
-            Text = $"Certificate: {Path.GetFileName(path)}\nThe password is not saved. To use another file, change it in Settings.",
+            Text = $"Certificate: {Path.GetFileName(path)}\nThe password is not saved."
+                + (_config.SecureMode == true ? " Secure mode is on: the connection ends when this query finishes." : string.Empty)
+                + " To use another file or change secure mode, go to Settings.",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
@@ -724,6 +779,22 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>A query has connected and started; it must call QueryEnded when it finishes, however it ends.</summary>
+    private void QueryStarted() => _queries++;
+
+    /// <summary>
+    /// In secure mode the connection lasts one query: when the last running query ends, the sign-in and the opened
+    /// certificate are forgotten, so the next query asks for the password again.
+    /// </summary>
+    private void QueryEnded()
+    {
+        _queries--;
+        if (_queries == 0 && _config.SecureMode == true && _appAuth.IsConnected)
+        {
+            Disconnect();
+        }
+    }
+
     /// <summary>Stops a running scan and forgets the sign-in and the certificate.</summary>
     private void Disconnect()
     {
@@ -770,9 +841,9 @@ public sealed partial class MainWindow : Window
             ApplyProducts();
             await ShowPermissionsAsync();
         }
-        if (dialog.ConnectionChanged && _appAuth.IsConnected)
+        if ((dialog.ConnectionChanged || dialog.SecureModeTurnedOn && _queries == 0) && _appAuth.IsConnected)
         {
-            // The connection was made with the old tenant, app or certificate.
+            // Either the connection was made with the old tenant, app or certificate, or secure mode now ends it.
             Disconnect();
         }
     }
@@ -925,6 +996,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _intuneResults.Clear();
         IntuneWarning.IsOpen = false;
@@ -946,6 +1018,7 @@ public sealed partial class MainWindow : Window
         {
             IntuneProgress.IsActive = false;
             IntuneSearchButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
@@ -1020,6 +1093,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _cleanupResults.Clear();
         CleanupWarning.IsOpen = false;
@@ -1041,6 +1115,7 @@ public sealed partial class MainWindow : Window
         {
             CleanupProgress.IsActive = false;
             CleanupSearchButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
@@ -1087,6 +1162,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _requestItems = new();
         _requestResults.Clear();
@@ -1122,6 +1198,7 @@ public sealed partial class MainWindow : Window
         {
             RequestsProgress.IsActive = false;
             RequestsSearchButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
@@ -1226,6 +1303,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _healthResults.Clear();
         _healthItems = new();
@@ -1267,6 +1345,7 @@ public sealed partial class MainWindow : Window
         {
             HealthProgress.IsActive = false;
             HealthRunButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
@@ -1311,6 +1390,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _userCheckResults.Clear();
         _userCheckItems = new();
@@ -1355,6 +1435,7 @@ public sealed partial class MainWindow : Window
         {
             UserCheckProgress.IsActive = false;
             UserCheckButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
@@ -1488,6 +1569,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        QueryStarted();
 
         _sharePointResults.Clear();
         SharePointWarning.IsOpen = false;
@@ -1533,6 +1615,7 @@ public sealed partial class MainWindow : Window
             SharePointProgress.IsActive = false;
             SharePointSearchButton.Content = "Search";
             SharePointSearchButton.IsEnabled = true;
+            QueryEnded();
         }
     }
 
