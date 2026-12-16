@@ -67,11 +67,11 @@ Tenant Lens lists the permissions for the products your tenant uses when it firs
 1. Go to **API permissions > Add a permission** and add the permissions below as **Application permissions**, only for the tabs you use. For the **WindowsDefenderATP** API, choose **APIs my organization uses** and search for it.
 2. Select **Grant admin consent**. Each row should show a green "Granted" status.
 
-Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Health check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need.
+Never add a permission that contains `Write`: all of these are read-only, and Tenant Lens never changes anything in the tenant. In the Tenant check and User checker, a check whose permission is missing shows **n/a** and names the permission, so you can leave out the checks you don't need.
 
 [Features](features.md) explains, in the **Permissions** part of each tab, why each permission is needed.
 
-| API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Health check | User checker |
+| API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Tenant check | User checker |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Microsoft Graph | `User.Read.All` | ✔ |  | ✔ | ✔ |  | ✔ | ✔ |
 | Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |

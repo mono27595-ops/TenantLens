@@ -35,7 +35,7 @@ Secure mode keeps no token in memory between queries, so an unattended PC holds 
 
 At the first start, Tenant Lens asks which Microsoft products the tenant uses: Entra ID P1 and P2, Workload ID Premium, Entra Connect or Cloud Sync, Intune, SharePoint and OneDrive, Exchange Online, Defender for Endpoint, Defender XDR incidents, Defender for Identity and Purview eDiscovery. Microsoft Entra ID is always included.
 
-- Tabs, Cleanup report options, Health check areas and checks for products you do not choose are hidden and never run. For example, without Intune the Intune assignments tab and every device check are hidden; without SharePoint and OneDrive, the SharePoint access tab is.
+- Tabs, Cleanup report options, Tenant check areas and checks for products you do not choose are hidden and never run. For example, without Intune the Intune assignments tab and every device check are hidden; without SharePoint and OneDrive, the SharePoint access tab is.
 - After you choose, Tenant Lens lists the permissions the app registration needs for those products, and can copy the list. It asks only for the least-privileged permissions: `Directory.Read.All` is listed only when you choose SharePoint and OneDrive, because the SharePoint access tab needs it; otherwise narrower directory permissions are listed instead.
 - Change the products in **Settings**. Tenant Lens then shows the updated list of permissions.
 
@@ -327,7 +327,7 @@ A request is pending while an admin still has to act on it: an app consent reque
 ### Limits
 
 - Tenant Lens only lists the requests. Approve, deny or review them in the Entra admin center or the Defender portal.
-- App consent requests exist only when the admin consent workflow is turned on. The Health check reports it when it is off.
+- App consent requests exist only when the admin consent workflow is turned on. The Tenant check reports it when it is off.
 - PIM role activation requests are not listed: Microsoft allows an app to read them only with a ReadWrite permission, which goes against the read-only principle.
 - Licence requests from the Microsoft 365 admin center, Teams app requests and SharePoint access requests have no API that Tenant Lens can read.
 
@@ -339,7 +339,7 @@ Each option needs only its own permission:
 - **Reported emails:** **`ThreatSubmission.Read.All`** reads emails users reported: subject, sender, recipient, the category they chose and Microsoft's verdict, not the message content.
 - **Access packages:** **`EntitlementManagement.Read.All`** reads access package requests with the requestor's justification. It can also read every catalog, access package and assignment.
 
-## Health check
+## Tenant check
 
 Checks settings and objects across the tenant and lists each check as **Pass**, **Issue** or **n/a**. Select **Run**; the status line shows how many checks have finished.
 
@@ -347,7 +347,7 @@ Checks settings and objects across the tenant and lists each check as **Pass**, 
 - **Issue:** something needs attention. Details names what was found, with up to five examples.
 - **n/a:** the feature is not used (for example no Apple devices), or the check cannot run. Details says why: **Missing permission:** names the permission to add to the app registration, **Not licensed:** means the tenant lacks the licence (turn the product off in Settings), and **Not set up in this tenant** names a one-time setup step. Hover over a result to see the permission the check needs.
 
-Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#4-add-the-permissions)). The health check only reads; it never changes anything.
+Each check needs only its own permissions, so add only those for the checks you want (see the [setup guide](entra-setup.md#4-add-the-permissions)). The tenant check only reads; it never changes anything.
 
 ### Checks
 
@@ -460,7 +460,7 @@ Each check needs only its own permissions; a check whose permission is missing s
 
 ## User checker
 
-Looks for problems around one person: their account, their sign-ins, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Health check tab. The **Source** column shows whether it is about the account or a device.
+Looks for problems around one person: their account, their sign-ins, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Tenant check tab. The **Source** column shows whether it is about the account or a device.
 
 | Source | Check | Issue when |
 | --- | --- | --- |
@@ -491,7 +491,7 @@ Looks for problems around one person: their account, their sign-ins, and each de
 | | Defender alerts (Windows) | The device has open alerts in Defender for Endpoint |
 | | Failed sign-ins from this device (last 7 days) | A sign-in of the user from this device failed |
 
-Sign-in logs need a Microsoft Entra ID P1 licence; without it, those checks show n/a. Check **Only issues** to hide the checks that passed or are n/a; the Health check tab has the same option.
+Sign-in logs need a Microsoft Entra ID P1 licence; without it, those checks show n/a. Check **Only issues** to hide the checks that passed or are n/a; the Tenant check tab has the same option.
 
 ### Not checked
 

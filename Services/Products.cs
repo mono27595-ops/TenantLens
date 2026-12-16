@@ -85,37 +85,37 @@ public static class Products
         }
         else
         {
-            Add(Graph, "User.Read.All", "Users: Email hunt, Cleanup report, Health check, User checker.");
-            Add(Graph, "Group.Read.All", "Groups: Email hunt, Intune assignments, Cleanup report, Health check, User checker.");
-            Add(Graph, "Device.Read.All", "Entra devices: Cleanup report, Health check.");
-            Add(Graph, "Application.Read.All", "App registrations and enterprise apps: Health check, User checker.");
-            Add(Graph, "DelegatedPermissionGrant.Read.All", "Consent given to apps: Health check, User checker.");
-            Add(Graph, "Organization.Read.All", "Organization profile and contacts: Health check.");
-            Add(Graph, "Domain.Read.All", "Domains and their email records: Health check, User checker.");
-            Add(Graph, "LicenseAssignment.Read.All", "Licences and subscriptions: Health check.");
+            Add(Graph, "User.Read.All", "Users: Email hunt, Cleanup report, Tenant check, User checker.");
+            Add(Graph, "Group.Read.All", "Groups: Email hunt, Intune assignments, Cleanup report, Tenant check, User checker.");
+            Add(Graph, "Device.Read.All", "Entra devices: Cleanup report, Tenant check.");
+            Add(Graph, "Application.Read.All", "App registrations and enterprise apps: Tenant check, User checker.");
+            Add(Graph, "DelegatedPermissionGrant.Read.All", "Consent given to apps: Tenant check, User checker.");
+            Add(Graph, "Organization.Read.All", "Organization profile and contacts: Tenant check.");
+            Add(Graph, "Domain.Read.All", "Domains and their email records: Tenant check, User checker.");
+            Add(Graph, "LicenseAssignment.Read.All", "Licences and subscriptions: Tenant check.");
         }
 
         Add(Graph, "AuditLog.Read.All", "Audit logs, and with Entra ID P1 sign-in logs and MFA registration. It can read all sign-in and audit logs.");
-        Add(Graph, "Policy.Read.All", "Conditional Access, security defaults, guest and consent settings: Health check.");
-        Add(Graph, "RoleManagement.Read.Directory", "Admin roles and PIM: Health check, User checker.");
-        Add(Graph, "SecurityEvents.Read.All", "Secure Score and its improvement actions: Health check.");
-        Add(Graph, "DirectoryRecommendations.Read.All", "Entra ID recommendations: Health check.");
+        Add(Graph, "Policy.Read.All", "Conditional Access, security defaults, guest and consent settings: Tenant check.");
+        Add(Graph, "RoleManagement.Read.Directory", "Admin roles and PIM: Tenant check, User checker.");
+        Add(Graph, "SecurityEvents.Read.All", "Secure Score and its improvement actions: Tenant check.");
+        Add(Graph, "DirectoryRecommendations.Read.All", "Entra ID recommendations: Tenant check.");
         Add(Graph, "ConsentRequest.Read.All", "Requests from users to approve an app: User requests.");
-        Add(Graph, "ServiceHealth.Read.All", "Service incidents: Health check.");
-        Add(Graph, "ServiceMessage.Read.All", "Message center: Health check.");
+        Add(Graph, "ServiceHealth.Read.All", "Service incidents: Tenant check.");
+        Add(Graph, "ServiceMessage.Read.All", "Message center: Tenant check.");
 
         if (used.Contains(EntraP2))
         {
-            Add(Graph, "IdentityRiskyUser.Read.All", "Risky users: Health check, User checker.");
+            Add(Graph, "IdentityRiskyUser.Read.All", "Risky users: Tenant check, User checker.");
             Add(Graph, "EntitlementManagement.Read.All", "Access package requests: User requests.");
         }
         if (used.Contains(WorkloadId))
         {
-            Add(Graph, "IdentityRiskyServicePrincipal.Read.All", "Risky service principals: Health check.");
+            Add(Graph, "IdentityRiskyServicePrincipal.Read.All", "Risky service principals: Tenant check.");
         }
         if (used.Contains(EntraConnect))
         {
-            Add(Graph, "OnPremDirectorySynchronization.Read.All", "Password hash sync: Health check.");
+            Add(Graph, "OnPremDirectorySynchronization.Read.All", "Password hash sync: Tenant check.");
         }
         if (used.Contains(Intune))
         {
@@ -130,7 +130,7 @@ public static class Products
         if (used.Contains(SharePoint))
         {
             Add(Graph, "Sites.Read.All", "Sites, libraries, folders, files and their permissions: SharePoint access.");
-            Add(Graph, "SharePointTenantSettings.Read.All", "Tenant sharing level: Health check.");
+            Add(Graph, "SharePointTenantSettings.Read.All", "Tenant sharing level: Tenant check.");
             Add(SharePointApi, "Sites.Read.All", "Site admins and SharePoint group members: SharePoint access.");
         }
         if (used.Contains(Exchange))
@@ -141,12 +141,12 @@ public static class Products
         }
         if (used.Contains(DefenderXdr))
         {
-            Add(Graph, "SecurityIncident.Read.All", "Open incidents: Health check, User checker.");
+            Add(Graph, "SecurityIncident.Read.All", "Open incidents: Tenant check, User checker.");
             Add(Graph, "SecurityAlert.Read.All", "The alerts inside incidents, to find a user: User checker.");
         }
         if (used.Contains(DefenderIdentity))
         {
-            Add(Graph, "SecurityIdentitiesSensors.Read.All", "Defender for Identity sensors: Health check.");
+            Add(Graph, "SecurityIdentitiesSensors.Read.All", "Defender for Identity sensors: Tenant check.");
         }
         if (used.Contains(Purview))
         {
@@ -157,7 +157,7 @@ public static class Products
             Add(DefenderApi, "Machine.Read.All", "Devices in Defender, isolation and sensors.");
             Add(DefenderApi, "Vulnerability.Read.All", "Vulnerabilities on devices.");
             Add(DefenderApi, "Alert.Read.All", "Open alerts on a device: User checker.");
-            Add(DefenderApi, "SecurityRecommendation.Read.All", "Security recommendations: Health check.");
+            Add(DefenderApi, "SecurityRecommendation.Read.All", "Security recommendations: Tenant check.");
         }
 
         return list;

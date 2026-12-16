@@ -5,7 +5,7 @@ using System.Text;
 
 namespace TenantLens.Services;
 
-/// <summary>Looks up public DNS records. The health check uses it for SPF, DMARC and DKIM.</summary>
+/// <summary>Looks up public DNS records. The tenant check uses it for SPF, DMARC and DKIM.</summary>
 public interface IDnsLookup
 {
     /// <summary>The TXT records of a name, each joined from its strings; empty when there are none.</summary>
@@ -58,7 +58,7 @@ public sealed partial class WindowsDnsLookup : IDnsLookup
     {
         if (DnsQuery(name, type, 0, IntPtr.Zero, out var list, IntPtr.Zero) != 0)
         {
-            // No such name, no records of this type, or no answer: all mean "no record" for the health check.
+            // No such name, no records of this type, or no answer: all mean "no record" for the tenant check.
             return;
         }
 

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Data;
 namespace TenantLens.Controls;
 
 /// <summary>
-/// Shows a health check result's icon only when the result matches the converter parameter (Pass, Issue or n/a).
+/// Shows a tenant check result's icon only when the result matches the converter parameter (Pass, Issue or n/a).
 /// Each icon is a separate element with a ThemeResource colour in XAML, so the colours follow the theme chosen in
 /// Settings, which a brush picked in code would not.
 /// </summary>

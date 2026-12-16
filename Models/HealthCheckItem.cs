@@ -1,6 +1,6 @@
 namespace TenantLens.Models;
 
-/// <summary>One check of the health check and its result.</summary>
+/// <summary>One check of the tenant check and its result.</summary>
 public sealed class HealthCheckItem
 {
     public string Area { get; set; } = string.Empty;

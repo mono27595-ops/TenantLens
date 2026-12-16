@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace TenantLens.Services;
 
-/// <summary>Shared by the health check and the user checker: running one check, and reading API answers.</summary>
+/// <summary>Shared by the tenant check and the user checker: running one check, and reading API answers.</summary>
 internal static class CheckHelpers
 {
     /// <summary>

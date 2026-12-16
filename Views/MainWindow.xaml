@@ -12,7 +12,7 @@
 
     <Grid x:Name="RootGrid">
         <Grid.Resources>
-            <!-- Shared by the Health check and User checker tables. -->
+            <!-- Shared by the Tenant check and User checker tables. -->
             <controls:ResultIconConverter x:Key="ResultIcon" />
         </Grid.Resources>
         <Grid.RowDefinitions>
@@ -77,7 +77,7 @@
                 <SelectorBarItem x:Name="SharePointTab" Text="SharePoint access" />
                 <SelectorBarItem x:Name="CleanupTab" Text="Cleanup report" />
                 <SelectorBarItem x:Name="RequestsTab" Text="User requests" />
-                <SelectorBarItem x:Name="HealthTab" Text="Health check" />
+                <SelectorBarItem x:Name="HealthTab" Text="Tenant check" />
                 <SelectorBarItem x:Name="UserCheckTab" Text="User checker" />
             </SelectorBar>
 
@@ -383,7 +383,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- No search text here: the first row describes the tab, the second holds the options. The Health check tab has the same layout. -->
+                <!-- No search text here: the first row describes the tab, the second holds the options. The Tenant check tab has the same layout. -->
                 <Grid Grid.Row="0" ColumnSpacing="8" RowSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -598,7 +598,7 @@
                     <TextBlock x:Name="RequestsStatusText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
             </Grid>
-            <!-- Health check tab -->
+            <!-- Tenant check tab -->
             <Grid x:Name="HealthPanel" Grid.Row="2" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

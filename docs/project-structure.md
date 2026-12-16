@@ -25,7 +25,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode), and connecting, with the Windows Hello prompt before a TPM key is used and Excel export. |
+| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Tenant check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode), and connecting, with the Windows Hello prompt before a TPM key is used and Excel export. |
 | `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate (from the Windows store, key in the TPM or kept by Windows Hello), secure mode, products and theme. |
 
 ## Controls
@@ -36,7 +36,7 @@ TenantLens/
 | `ColumnResizeHandle.cs` | The handle between two column headers that changes a column's width. |
 | `MenuTheme.cs` | Gives menus and flyouts the theme of the element they open from. |
 | `ProductPicker.cs` | The product checkboxes shown at the first start and in Settings. |
-| `ResultIconConverter.cs` | Shows the Pass, Issue or n/a icon in the Health check and User checker tables. |
+| `ResultIconConverter.cs` | Shows the Pass, Issue or n/a icon in the Tenant check and User checker tables. |
 
 ## Models
 
@@ -47,7 +47,7 @@ TenantLens/
 | `SharePointAccessItem.cs` | A row of the SharePoint access results. |
 | `CleanupItem.cs` | A row of the Cleanup report results. |
 | `RequestItem.cs` | A row of the User requests results. |
-| `HealthCheckItem.cs` | A row of the Health check and User checker results. |
+| `HealthCheckItem.cs` | A row of the Tenant check and User checker results. |
 
 ## Services
 
@@ -59,11 +59,11 @@ TenantLens/
 | `SharePointAccessService.cs` | SharePoint access: goes through sites, libraries, folders and files and checks their permissions. |
 | `CleanupService.cs` | Cleanup report: lists inactive users and devices, and empty groups. |
 | `RequestsService.cs` | User requests: app consent requests, reported emails and access package requests. |
-| `HealthCheckService*.cs` | Health check, one file per area: connectors, identity, applications, Intune, Defender, email DNS, SharePoint, licensing and service, and recommendations from Microsoft's own panels. `HealthCheckService.Policies.cs` holds the Conditional Access, default permission and cross-tenant checks, and finds admins through groups. `HealthCheckService.Products.cs` lists which products each check needs. |
+| `HealthCheckService*.cs` | Tenant check (named Health check in the code), one file per area: connectors, identity, applications, Intune, Defender, email DNS, SharePoint, licensing and service, and recommendations from Microsoft's own panels. `HealthCheckService.Policies.cs` holds the Conditional Access, default permission and cross-tenant checks, and finds admins through groups. `HealthCheckService.Products.cs` lists which products each check needs. |
 | `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. `UserCheckService.Security.cs` adds mail trace, incidents, eDiscovery holds and Defender for Endpoint checks; `UserCheckService.Access.cs` adds admin roles, security info changes, inbox rules, consented apps and new countries. |
 | `CrashReport.cs` | The text written to error.log when the app crashes: error types and code locations, never messages. |
 | `Products.cs` | The products the tenant uses, and the least-privileged permissions each needs. |
-| `CheckHelpers.cs` | Shared by the health check and user checker: running one check, and reading API answers. |
+| `CheckHelpers.cs` | Shared by the tenant check and user checker: running one check, and reading API answers. |
 | `DnsLookup.cs` | Looks up SPF, DMARC and DKIM records through the Windows DNS resolver. |
 | `GraphReader.cs` | Reads Microsoft Graph and the Defender for Endpoint API for every tab except SharePoint access, which has its own retry for SharePoint and `$batch`: follows next pages on Graph only, retries throttled requests. |
 | `AccessMatcher.cs` | Decides whether a SharePoint permission applies to the person, and how. |

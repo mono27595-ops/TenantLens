@@ -18,9 +18,9 @@
 
 A Windows desktop app created to provide Microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the Microsoft GUI. The application uses Microsoft's WinUI 3 for the GUI and the Graph API for the data gathering.
 
-![The Health check tab listing the issues found in a tenant](docs/images/screenshots/health-check-issues.png)
+![The Tenant check tab listing the issues found in a tenant](docs/images/screenshots/health-check-issues.png)
 
-<sub>The Health check tab with sample data from the fictional Contoso tenant.</sub>
+<sub>The Tenant check tab with sample data from the fictional Contoso tenant.</sub>
 
 | Tab | What it does |
 | --- | --- |
@@ -29,7 +29,7 @@ A Windows desktop app created to provide Microsoft tenant administrators an easy
 | **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
 | **Cleanup report** | Lists users and devices with no activity for 90 days, and empty groups, so you can review them before removing them. It never deletes anything. |
 | **User requests** | Lists what users asked admins for: app consent requests, emails reported as phishing or junk, and access package requests, with the pending ones first. |
-| **Health check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. Also gathers the open recommendations from Secure Score, Entra ID and Defender for Endpoint. |
+| **Tenant check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. Also gathers the open recommendations from Secure Score, Entra ID and Defender for Endpoint. |
 | **User checker** | Checks one person's account, sign-ins, admin roles, inbox rules, consented apps and Intune devices, and lists the problems found. |
 
 See [Features](docs/features.md) for how each tab searches and what its results mean.

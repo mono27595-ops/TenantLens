@@ -1,13 +1,13 @@
 # TenantLens
 
-Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check, User checker) through Microsoft Graph, the SharePoint REST API, the Defender for Endpoint API and public DNS.
+Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Tenant check, User checker) through Microsoft Graph, the SharePoint REST API, the Defender for Endpoint API and public DNS.
 
 ## Tech stack
 - C# (`LangVersion` latest, nullable enabled) on .NET 10, SDK pinned to `10.0.405` in `global.json`
 - WinUI 3 / Windows App SDK 2.7, unpackaged (`WindowsPackageType=None`), `win-x64` only
 - MSAL (`Microsoft.Identity.Client`) for app-only certificate auth; no client secret, no user sign-in. The certificate comes only from the current user's Windows store, with its key in the TPM (recommended) or kept by the Windows Hello key provider (no password, no `.pfx` files, no unprotected software keys)
 - Graph is called with raw `HttpClient` plus `System.Text.Json`; there is no Graph SDK
-- Graph **beta** (`https://graph.microsoft.com/beta/`) is used by the Intune assignments tab, the Health check and the User checker
+- Graph **beta** (`https://graph.microsoft.com/beta/`) is used by the Intune assignments tab, the Tenant check and the User checker
 - Windows App SDK stays at the runtime version winget offers (`winget install -e --id Microsoft.WindowsAppRuntime.2`); a newer one stops the app from starting on machines set up from the README
 
 ## Structure
@@ -15,7 +15,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - `Views/`: `MainWindow` (all tabs) and `SettingsDialog`; namespace `TenantLens.Views`
 - `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`, `ProductPicker`, `ResultIconConverter`; one class per file
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`, `CleanupItem`, `RequestItem`, `HealthCheckItem`)
-- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `RequestsService` (User requests), `HealthCheckService` (one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
+- `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `RequestsService` (User requests), `HealthCheckService` (the Tenant check tab, which was called Health check; one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: features, project principles, project structure, Entra setup guide and README images
 - `tests/`: xUnit tests (`TenantLens.Tests.csproj`); `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
 - `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
@@ -59,7 +59,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 
 ## Project principles (full text in `docs/project-principles.md`; every change must follow them)
 - Features cover what admin panels make inconvenient or impossible; users are experienced tenant admins
-- Read-only: only GET requests to Graph, SharePoint, and the Defender for Endpoint API (a `$batch` POST may hold only GETs), only `*.Read*` permissions, never `Write`. The health check also reads public DNS records of the tenant domains
+- Read-only: only GET requests to Graph, SharePoint, and the Defender for Endpoint API (a `$batch` POST may hold only GETs), only `*.Read*` permissions, never `Write`. The tenant check also reads public DNS records of the tenant domains
 - When there are several ways to do something, use the most secure: certificate auth, never client secrets or plain-text credentials
 - Least privilege: a feature adds only the permissions it needs, and `docs/entra-setup.md` lists each one and why. A check that needs a product is listed in that product's table (`HealthCheckService.Products.cs`, `UserCheckService.Requires`), and its permission goes in `Products.PermissionsFor`
 - Tenant-side setup steps go in `docs/entra-setup.md`, step by step

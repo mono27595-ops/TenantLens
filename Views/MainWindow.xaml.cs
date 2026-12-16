@@ -319,7 +319,7 @@ public sealed partial class MainWindow : Window
         await dialog.ShowAsync();
     }
 
-    /// <summary>Hides the tabs, options and health check areas of products the tenant does not use.</summary>
+    /// <summary>Hides the tabs, options and tenant check areas of products the tenant does not use.</summary>
     private void ApplyProducts()
     {
         var used = _config.Products;
@@ -962,7 +962,7 @@ public sealed partial class MainWindow : Window
         await ExportAsync(_userCheckResults, "User checker", UserCheckStatusText, ("Needs", r => r.Needs));
 
     private async void HealthExportButton_Click(object sender, RoutedEventArgs e) =>
-        await ExportAsync(_healthResults, "Health check", HealthStatusText, ("Needs", r => r.Needs));
+        await ExportAsync(_healthResults, "Tenant check", HealthStatusText, ("Needs", r => r.Needs));
 
     private async void CleanupExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_cleanupResults, "Cleanup report", CleanupStatusText);
@@ -1308,7 +1308,7 @@ public sealed partial class MainWindow : Window
         CleanupExportButton.IsEnabled = _cleanupResults.Count > 0;
     }
 
-    /// <summary>One checkbox per health check area, made from the service's list so the two always match.</summary>
+    /// <summary>One checkbox per tenant check area, made from the service's list so the two always match.</summary>
     private void BuildHealthAreas()
     {
         _healthAllAreasBox.Click += (_, _) =>
@@ -1402,8 +1402,8 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            HealthStatusText.Text = "Health check failed: " + ex.Message;
-            UpdateHealthEmptyState("Health check failed", "See the message below.");
+            HealthStatusText.Text = "Tenant check failed: " + ex.Message;
+            UpdateHealthEmptyState("Tenant check failed", "See the message below.");
         }
         finally
         {
