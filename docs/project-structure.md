@@ -25,7 +25,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode) and Excel export. |
+| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode), and connecting, with the Windows Hello prompt before a TPM key is used and Excel export. |
 | `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate (from the Windows store, key in the TPM or kept by Windows Hello), secure mode, products and theme. |
 
 ## Controls

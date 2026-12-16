@@ -15,12 +15,12 @@ Every tab only reads. Tenant Lens reads Microsoft Graph, SharePoint and the Defe
 
 Tenant Lens signs in with the certificate of its app registration, from your Windows certificate store, whose private key is protected (setup in [Secure Entra ID setup, step 2](entra-setup.md#2-create-the-certificate)):
 
-- **Key in TPM** (recommended): the key is in the PC's TPM and can never leave it.
-- **Windows Hello**: the key is kept by Windows Hello, which asks for your PIN, face or fingerprint at each connection: in secure mode before every query, and during a long query about once an hour.
+- **Key in TPM** (recommended): the key is in the PC's TPM and can never leave it. Before Tenant Lens signs in with it, it asks you to confirm with Windows Hello (PIN, face or fingerprint): in secure mode before every query, with **Stay connected** once per connection. Without Windows Hello, or when you cancel, it does not connect.
+- **Windows Hello**: the key is kept by Windows Hello, so Windows itself asks for your PIN, face or fingerprint each time the key is used, and Tenant Lens adds no prompt of its own.
 
 Choose it under **Settings > Certificate in the Windows store**. The list shows only certificates of your Windows account with such a key that have not expired, TPM keys first, each with its expiry date, protection and thumbprint. If none is chosen yet, the first query asks for one.
 
-Connecting needs no password, and Tenant Lens never gets the key: it only asks Windows to sign with it. Only the certificate's thumbprint is saved. `.pfx` files are not supported.
+Connecting needs no password, and Tenant Lens never gets the key: it only asks Windows to sign with it. When queries on several tabs start together, they share one connection and one Windows Hello prompt. Only the certificate's thumbprint is saved. `.pfx` files are not supported.
 
 ## Secure mode
 

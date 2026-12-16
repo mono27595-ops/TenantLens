@@ -20,6 +20,7 @@ using TenantLens.Models;
 using TenantLens.Services;
 using Windows.Graphics;
 using Windows.Graphics.Display;
+using Windows.Security.Credentials.UI;
 using Windows.Storage.Pickers;
 using Windows.System;
 
@@ -699,14 +700,23 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Connects with a certificate from the Windows store. No password is asked for: Windows signs with the key in
-    /// the TPM, or asks for Windows Hello first. Returns a message for the status line on failure.
+    /// Connects with a certificate from the Windows store. No password is asked for: Tenant Lens asks for Windows Hello
+    /// before it signs in with a TPM key, and Windows asks for it by itself before it uses a Windows Hello key.
+    /// Returns a message for the status line on failure.
     /// </summary>
     private async Task<string?> ConnectFromStoreAsync(string tenant, string client, string thumbprint)
     {
         try
         {
+            // Opening the certificate reads it from the store and checks it, without using its key.
             var certificate = AppOnlyAuthService.LoadFromStore(thumbprint);
+            if (AppOnlyAuthService.ProtectionOf(certificate) == KeyProtection.Tpm
+                && await VerifyWithWindowsHelloAsync() is { } refused)
+            {
+                certificate.Dispose();
+                return refused;
+            }
+
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
             await _appAuth.ConnectAsync(client, tenant, certificate, timeout.Token);
             return null;
@@ -719,6 +729,40 @@ public sealed partial class MainWindow : Window
                 : "Connecting failed: " + ex.Message.Trim();
         }
     }
+
+    /// <summary>
+    /// Asks the user to confirm with Windows Hello (PIN, face or fingerprint) before Tenant Lens signs in with a TPM key,
+    /// which Windows would otherwise use without asking. Returns null when confirmed, or why it was not: without
+    /// Windows Hello, Tenant Lens does not connect.
+    /// </summary>
+    private async Task<string?> VerifyWithWindowsHelloAsync()
+    {
+        var available = await UserConsentVerifier.CheckAvailabilityAsync();
+        if (available != UserConsentVerifierAvailability.Available)
+        {
+            return WindowsHelloProblem(available.ToString());
+        }
+
+        // The prompt belongs to this window, so it opens in front of Tenant Lens.
+        var result = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(
+            WindowHandle, "Confirm it's you to connect Tenant Lens to the tenant.");
+        return result == UserConsentVerificationResult.Verified ? null : WindowsHelloProblem(result.ToString());
+    }
+
+    /// <summary>The status line message for a Windows Hello check that did not confirm the user.</summary>
+    private static string WindowsHelloProblem(string reason) => reason switch
+    {
+        nameof(UserConsentVerificationResult.Canceled) => "Windows Hello was cancelled, so Tenant Lens did not connect. Run the query again to retry.",
+        nameof(UserConsentVerificationResult.NotConfiguredForUser) =>
+            "Tenant Lens connects only after Windows Hello confirms it's you. Set up a PIN, face or fingerprint in Settings > Accounts > Sign-in options.",
+        nameof(UserConsentVerificationResult.DeviceNotPresent) =>
+            "Tenant Lens connects only after Windows Hello confirms it's you, and no Windows Hello device was found.",
+        nameof(UserConsentVerificationResult.DisabledByPolicy) =>
+            "Tenant Lens connects only after Windows Hello confirms it's you, and Windows Hello is turned off by your organization's policy.",
+        nameof(UserConsentVerificationResult.DeviceBusy) => "Windows Hello is busy. Try again in a moment.",
+        nameof(UserConsentVerificationResult.RetriesExhausted) => "Windows Hello could not confirm it's you after several tries, so Tenant Lens did not connect.",
+        _ => $"Windows Hello did not confirm it's you ({reason}), so Tenant Lens did not connect."
+    };
 
     /// <summary>
     /// Asks for the Tenant ID and Client ID of the app registration, says where to find them, and saves them.

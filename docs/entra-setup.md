@@ -37,7 +37,7 @@ Other certificates, such as `.pfx` files, are not accepted.
 ### Create a certificate with its key in the TPM
 
 1. Check the TPM: press **Win + R**, enter `tpm.msc`. **Status** must say **The TPM is ready for use**, and **TPM Manufacturer Information** must show **Specification Version: 2.0**.
-2. Check Windows Hello: in **Settings > Accounts > Sign-in options**, **PIN (Windows Hello)** (or face or fingerprint) must be set up for your account. If not, set it up there. Anyone signed in as your Windows account can use the TPM key, so Windows Hello must protect that account.
+2. Check Windows Hello: in **Settings > Accounts > Sign-in options**, **PIN (Windows Hello)** (or face or fingerprint) must be set up for your account. If not, set it up there. Tenant Lens asks for Windows Hello before it signs in with the TPM key, and does not connect without it.
 3. On the PC that runs Tenant Lens, open PowerShell as yourself (not as administrator) and run:
 
 ```powershell
@@ -136,12 +136,14 @@ Without it, the mail check shows n/a with a 401 error.
 2. Under **Certificate in the Windows store**, choose **Tenant Lens - expires ... - key in TPM - <thumbprint>** (or your Windows Hello certificate), and select **Save**.
 3. Run a query on any tab. In **secure mode**, the default, Tenant Lens connects when the query starts and disconnects when it finishes; there is no Connect button. If you chose **Stay connected** instead, select **Connect** at the top right or just run a query; the button shows **Connected** when the tenant accepts the certificate.
 
-If no certificate is chosen yet, the first query asks for one. Tenant Lens saves only the certificate's thumbprint. It never gets the key: it asks Windows to sign with it. With a Windows Hello certificate, Windows asks for your PIN, face or fingerprint at each connection: in secure mode before every query, and during a long query about once an hour.
+Each connection starts with a Windows Hello prompt (PIN, face or fingerprint): in secure mode before every query, with **Stay connected** once per connection. With a TPM certificate, Tenant Lens shows it; with a Windows Hello certificate, Windows shows it when the key is used.
+
+If no certificate is chosen yet, the first query asks for one. Tenant Lens saves only the certificate's thumbprint. It never gets the key: it asks Windows to sign with it.
 
 ## 6. Limit the risk
 
 - Keep **secure mode** on (**Settings > Connection**, the default): Tenant Lens keeps no connection or token between queries.
-- Protect your Windows account with Windows Hello and lock the PC when you leave it: programs running as your account can use a TPM key.
+- Lock the PC when you leave it. Tenant Lens asks for Windows Hello before it uses a TPM key, but other programs running as your Windows account could use the key without asking.
 - Add only the permissions for the tabs you use, and remove a tab's permissions when you stop using it.
 - Review the app's sign-ins under **Entra ID > Monitoring & health > Sign-in logs > Service principal sign-ins**.
 - If you have Microsoft Entra Workload ID, create a Conditional Access policy for workload identities that allows this app only from your organization's network.
@@ -161,7 +163,8 @@ If something does not work:
 | A certificate is missing from **Certificate in the Windows store** | Tenant Lens lists only certificates of your own Windows account (**Current User > Personal**) whose key is in the TPM or protected by Windows Hello, and that have not expired |
 | "The certificate could not be used: ... no longer in your Windows certificate store" | The certificate was deleted, or belongs to another Windows account or PC. Choose another one in Settings |
 | "The certificate's key is neither in the TPM nor protected by Windows Hello" | The key is kept in software without Windows Hello. Choose a certificate from step 2 in Settings |
-| "The operation was canceled by the user" | The Windows Hello prompt was cancelled. Run the query again |
+| "Windows Hello was cancelled, so Tenant Lens did not connect" | Run the query again and confirm with your PIN, face or fingerprint |
+| "Tenant Lens connects only after Windows Hello confirms it's you…" | Windows Hello is not set up for your account, has no device, or is turned off by policy. Set it up in **Settings > Accounts > Sign-in options** |
 | `AADSTS700027` | The certificate uploaded to the app registration is not the one chosen in Tenant Lens |
 | `AADSTS700016` or `AADSTS90002` | The Client ID or Tenant ID in Settings is wrong |
 | `403` or "Insufficient privileges" | An application permission from step 4 is missing, or admin consent was not granted |
