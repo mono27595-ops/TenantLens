@@ -16,7 +16,7 @@
   <a href="tests"><img alt="Tests: xUnit" src="https://img.shields.io/badge/tests-xUnit-5E2B97"></a>
 </p>
 
-A Windows desktop app created to provide microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the microsoft gui. Application uses microsofts WinUI 3 for gui and Graph api for the data gathering.
+A Windows desktop app created to provide Microsoft tenant administrators an easy way to access the tenant information for the cases not handled by the Microsoft GUI. The application uses Microsoft's WinUI 3 for the GUI and the Graph API for the data gathering.
 
 ![The Health check tab listing the issues found in a tenant](docs/images/screenshots/health-check-issues.png)
 
@@ -60,7 +60,7 @@ See [Features](docs/features.md) for how each tab searches and what its results 
 
 ## Configuration
 
-In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate whose key is in the PC's TPM or protected by Windows Hello, and read-only **application** permissions (see [Prerequisites](#prerequisites)).
+In order to provide the data Tenant Lens needs an app registration in your Microsoft Entra ID tenant, with a certificate whose key is in the PC's TPM or protected by Windows Hello, and read-only **application** permissions.
 
 See the [Secure Entra ID setup](docs/entra-setup.md) for configuration steps and details on the permissions needed for each function.
 

@@ -9,7 +9,8 @@ namespace TenantLens.Services;
 
 /// <summary>
 /// Remembers the connection settings between launches, in %LOCALAPPDATA%\TenantLens\config.json.
-/// The Tenant ID, Client ID and certificate thumbprint are not secrets: the certificate's key stays in the TPM.
+/// The Tenant ID, Client ID and certificate thumbprint are not secrets: the certificate's key stays in the TPM or
+/// with Windows Hello.
 /// In secure mode, the default, a connection lasts one query.
 /// </summary>
 public sealed class AppConfig
@@ -17,7 +18,8 @@ public sealed class AppConfig
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
     /// <summary>
-    /// The thumbprint of the certificate in the current user's Windows certificate store, with its key in the TPM.
+    /// The thumbprint of the certificate in the current user's Windows certificate store, with its key in the TPM or
+    /// kept by Windows Hello.
     /// </summary>
     public string? CertificateThumbprint { get; set; }
 

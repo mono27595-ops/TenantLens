@@ -2,7 +2,7 @@
 
 What each tab of Tenant Lens does, what it reads from the tenant, and what its results mean.
 
-Every tab only reads. Tenant Lens sends nothing but GET requests to Microsoft Graph and SharePoint, and never changes anything in the tenant. The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-add-the-permissions).
+Every tab only reads. Tenant Lens reads Microsoft Graph, SharePoint and the Defender for Endpoint API with GET requests only, and never changes anything in the tenant. The SharePoint access tab sends its GET requests in groups, inside Graph `$batch` requests, which hold nothing else. The permissions each tab needs are listed in the [setup guide](entra-setup.md#4-add-the-permissions).
 
 ## Before you search
 
@@ -505,7 +505,7 @@ Each check needs only its own permissions; a check whose permission is missing s
 
 - **`User.Read.All`**: the account, sign-in allowed, licences and directory sync.
 - **`Group.Read.All`**, **`RoleManagement.Read.Directory`**: admin roles, also through groups.
-- **`AuditLog.Read.All`**: sign-in logs and new countries (Entra ID P1), failed directory changes, and password and MFA changes.
+- **`AuditLog.Read.All`**: MFA registration, failed and blocked sign-ins, risky sign-ins, sign-ins from new countries and failed sign-ins from each device (Entra ID P1), failed directory changes, and password and MFA changes.
 - **`DelegatedPermissionGrant.Read.All`**, **`Application.Read.All`**: apps the user consented to.
 - **`Domain.Read.All`**: which inbox rules forward outside the organization.
 - **`IdentityRiskyUser.Read.All`**: the user's risk level (Entra ID P2).

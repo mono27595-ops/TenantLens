@@ -2,7 +2,7 @@
 
 How to prepare a Microsoft Entra ID tenant for Tenant Lens, with the risk kept as small as possible.
 
-No user signs in to Tenant Lens. It signs in as the app itself, with a certificate and **application** permissions, and reads the tenant through Microsoft Graph and SharePoint. It needs no client secret and no redirect URI. Never create a client secret.
+No user signs in to Tenant Lens. It signs in as the app itself, with a certificate and **application** permissions, and reads the tenant through Microsoft Graph, SharePoint and the Defender for Endpoint API. It needs no client secret and no redirect URI. Never create a client secret.
 
 > [!WARNING]
 > The certificate lets Tenant Lens read everything its permissions allow, across the whole tenant, without a user sign-in, MFA or Conditional Access. Its key cannot be copied off the PC, but programs running as your Windows account can use it, so protect the account with Windows Hello and lock the PC when you leave it. Add only the permissions for the tabs you use.
@@ -11,7 +11,7 @@ Menu names in the admin centers can change slightly over time.
 
 ## Before you start
 
-You need an account that can create app registrations and grant admin consent for Microsoft Graph and SharePoint. Use it only for this setup, not for running the app.
+You need an account that can create app registrations and grant admin consent for Microsoft Graph, SharePoint and, if you use Defender for Endpoint, WindowsDefenderATP. Use it only for this setup, not for running the app.
 
 - **Cloud Application Administrator** (or Application Administrator) can create the app registration and upload the certificate.
 - Admin consent for **Microsoft Graph application permissions** needs **Privileged Role Administrator** or Global Administrator. If you use Privileged Identity Management, activate the role only for this step. Alternatively, request permission approval from the designated person.
@@ -116,6 +116,8 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 | WindowsDefenderATP | `Alert.Read.All` |  |  |  |  |  |  | ✔ |
 | WindowsDefenderATP | `SecurityRecommendation.Read.All` |  |  |  |  |  | ✔ |  |
 
+If you use SharePoint access, its `Directory.Read.All` also covers what `User.Read.All`, `Group.Read.All`, `Device.Read.All`, `Application.Read.All`, `DelegatedPermissionGrant.Read.All`, `Organization.Read.All`, `Domain.Read.All` and `LicenseAssignment.Read.All` allow, so you can leave those out. The list Tenant Lens shows does this for you.
+
 Application permissions are not limited by Intune roles or scope tags, so the Intune tab sees every item in the tenant. PIM role activation requests are not read: Microsoft allows that only with a ReadWrite permission.
 
 **Message trace needs one setup step in the tenant.** Microsoft's message trace API answers only when the tenant has a service principal for its "Transport Data Platform" app. An admin with Application Administrator or a higher role creates it once, in PowerShell:
@@ -132,7 +134,7 @@ Without it, the mail check shows n/a with a 401 error.
 
 1. In Tenant Lens, select **Settings** (the gear icon at the top right, or **Open Settings** in the welcome message shown at the first start) and enter the Tenant ID and Client ID from step 1.
 2. Under **Certificate in the Windows store**, choose **Tenant Lens - expires ... - key in TPM - <thumbprint>** (or your Windows Hello certificate), and select **Save**.
-3. Run a query on any tab. In **secure mode**, the default, Tenant Lens connects when the query starts and disconnects when it finishes; there is no Connect button. If you chose **Stay connected** instead, select **Connect** at the top right; it shows **Connected** when the tenant accepts the certificate.
+3. Run a query on any tab. In **secure mode**, the default, Tenant Lens connects when the query starts and disconnects when it finishes; there is no Connect button. If you chose **Stay connected** instead, select **Connect** at the top right or just run a query; the button shows **Connected** when the tenant accepts the certificate.
 
 If no certificate is chosen yet, the first query asks for one. Tenant Lens saves only the certificate's thumbprint. It never gets the key: it asks Windows to sign with it. With a Windows Hello certificate, Windows asks for your PIN, face or fingerprint at each connection: in secure mode before every query, and during a long query about once an hour.
 
@@ -150,7 +152,7 @@ If no certificate is chosen yet, the first query asks for one. Tenant Lens saves
 | Check | Expected result |
 | --- | --- |
 | **Settings > Certificate in the Windows store** | Your certificate is listed, marked **key in TPM** or **Windows Hello** |
-| Run a query on each tab you set up | Results appear, without a "could not be read" warning or an n/a that names a missing permission |
+| Run a query on each tab you set up | Results appear without a "could not be read" warning. An n/a that names a missing permission is expected only for checks you chose to leave out |
 
 If something does not work:
 

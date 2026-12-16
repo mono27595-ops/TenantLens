@@ -25,7 +25,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, Connect) and Excel export. |
+| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, Cleanup report, User requests, Health check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode) and Excel export. |
 | `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate (from the Windows store, key in the TPM or kept by Windows Hello), secure mode, products and theme. |
 
 ## Controls
@@ -75,8 +75,8 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `features.md` | What each tab does, what it reads, what its results mean and its limits. |
-| `entra-setup.md` | Tenant setup: app registration, certificate, permissions and why each is needed. |
+| `features.md` | What each tab does, what it reads, why it needs each permission, what its results mean and its limits. |
+| `entra-setup.md` | Tenant setup: app registration, certificate, and the permissions each tab needs. |
 | `project-principles.md` | The rules every change follows: read-only, least privilege, no secrets, data stays local. |
 | `project-structure.md` | This file. |
 | `images/` | README banners for light and dark themes, and `screenshots/` of the tabs with sample data. |

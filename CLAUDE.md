@@ -69,7 +69,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Requires a certificate whose key is in a TPM 2.0 or kept by Windows Hello, and Windows Hello set up for the Windows account that runs the app
 
 ## Security constraints
-- Never save the certificate password or any secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert thumbprint, theme, products, secure mode)
+- Never save a password or any other secret. Settings live in `%LOCALAPPDATA%\TenantLens\config.json` (tenant ID, client ID, cert thumbprint, theme, products, secure mode)
 - Secure mode (the default; no Connect button): every query that connects calls `QueryStarted()` after `EnsureConnectedAsync` and `QueryEnded()` in its `finally`, so the connection ends after the last running query
 - `error.log` (written by `CrashReport`) holds only each error's type, HResult and stack trace: never its message, which can quote tenant data, nor search results or credentials
 - Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care

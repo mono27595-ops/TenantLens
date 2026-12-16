@@ -129,8 +129,8 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// On the first start, points to the setup guide: the app cannot connect until the tenant has an app
     /// registration with a certificate. Saving the settings file afterwards keeps it from showing again.
+    /// Returns true when the user chose to open Settings.
     /// </summary>
-    /// <summary>Shows the welcome message; true when the user chose to open Settings.</summary>
     private async Task<bool> ShowWelcomeAsync()
     {
         var panel = new StackPanel { Spacing = 8, MaxWidth = 460 };
