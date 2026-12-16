@@ -71,50 +71,50 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 
 [Features](features.md) explains, in the **Permissions** part of each tab, why each permission is needed.
 
-| API | Permission | Email hunt | Intune assignments | SharePoint access | Cleanup report | User requests | Tenant check | User checker |
-| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Microsoft Graph | `User.Read.All` | ✔ |  | ✔ | ✔ |  | ✔ | ✔ |
-| Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| Microsoft Graph | `Directory.Read.All` |  |  | ✔ |  |  |  |  |
-| Microsoft Graph | `Device.Read.All` |  |  |  | ✔ |  | ✔ |  |
-| Microsoft Graph | `AuditLog.Read.All` |  |  |  | ✔ |  | ✔ | ✔ |
-| Microsoft Graph | `Application.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `DelegatedPermissionGrant.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `Policy.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `RoleManagement.Read.Directory` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `Organization.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `OnPremDirectorySynchronization.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `Domain.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `LicenseAssignment.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `ServiceHealth.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `ServiceMessage.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `SecurityEvents.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `DirectoryRecommendations.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `IdentityRiskyUser.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `IdentityRiskyServicePrincipal.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `DeviceManagementApps.Read.All` |  | ✔ |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `DeviceManagementConfiguration.Read.All` |  | ✔ |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `DeviceManagementScripts.Read.All` |  | ✔ |  |  |  |  |  |
-| Microsoft Graph | `DeviceManagementServiceConfig.Read.All` |  | ✔ |  |  |  | ✔ |  |
-| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  | ✔ |  | ✔ | ✔ |
-| Microsoft Graph | `BitlockerKey.ReadBasic.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `DeviceLocalCredential.ReadBasic.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `Sites.Read.All` |  |  | ✔ |  |  |  | ✔ |
-| SharePoint | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
-| Microsoft Graph | `SharePointTenantSettings.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `ExchangeMessageTrace.Read.All` |  |  |  |  |  |  | ✔ |
-| Microsoft Graph | `MailboxSettings.Read` |  |  |  |  |  |  | ✔ |
-| Microsoft Graph | `ThreatSubmission.Read.All` |  |  |  |  | ✔ |  |  |
-| Microsoft Graph | `ConsentRequest.Read.All` |  |  |  |  | ✔ |  |  |
-| Microsoft Graph | `EntitlementManagement.Read.All` |  |  |  |  | ✔ |  |  |
-| Microsoft Graph | `SecurityIncident.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| Microsoft Graph | `SecurityAlert.Read.All` |  |  |  |  |  |  | ✔ |
-| Microsoft Graph | `SecurityIdentitiesSensors.Read.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `eDiscovery.Read.All` |  |  |  |  |  |  | ✔ |
-| WindowsDefenderATP | `Machine.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| WindowsDefenderATP | `Vulnerability.Read.All` |  |  |  |  |  | ✔ | ✔ |
-| WindowsDefenderATP | `Alert.Read.All` |  |  |  |  |  |  | ✔ |
-| WindowsDefenderATP | `SecurityRecommendation.Read.All` |  |  |  |  |  | ✔ |  |
+| API | Permission | Email hunt | Intune assignments | SharePoint access | SharePoint storage | Cleanup report | User requests | Tenant check | User checker |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Microsoft Graph | `User.Read.All` | ✔ |  | ✔ |  | ✔ |  | ✔ | ✔ |
+| Microsoft Graph | `Group.Read.All` | ✔ | ✔ | ✔ |  | ✔ |  | ✔ | ✔ |
+| Microsoft Graph | `Directory.Read.All` |  |  | ✔ |  |  |  |  |  |
+| Microsoft Graph | `Device.Read.All` |  |  |  |  | ✔ |  | ✔ |  |
+| Microsoft Graph | `AuditLog.Read.All` |  |  |  |  | ✔ |  | ✔ | ✔ |
+| Microsoft Graph | `Application.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DelegatedPermissionGrant.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `Policy.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `RoleManagement.Read.Directory` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `Organization.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `OnPremDirectorySynchronization.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `Domain.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `LicenseAssignment.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ServiceHealth.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ServiceMessage.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `SecurityEvents.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DirectoryRecommendations.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `IdentityRiskyUser.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `IdentityRiskyServicePrincipal.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceManagementApps.Read.All` |  | ✔ |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DeviceManagementConfiguration.Read.All` |  | ✔ |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `DeviceManagementScripts.Read.All` |  | ✔ |  |  |  |  |  |  |
+| Microsoft Graph | `DeviceManagementServiceConfig.Read.All` |  | ✔ |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  |  | ✔ |  | ✔ | ✔ |
+| Microsoft Graph | `BitlockerKey.ReadBasic.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `DeviceLocalCredential.ReadBasic.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `Sites.Read.All` |  |  | ✔ | ✔ |  |  |  | ✔ |
+| SharePoint | `Sites.Read.All` |  |  | ✔ |  |  |  |  |  |
+| Microsoft Graph | `SharePointTenantSettings.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `ExchangeMessageTrace.Read.All` |  |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `MailboxSettings.Read` |  |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `ThreatSubmission.Read.All` |  |  |  |  |  | ✔ |  |  |
+| Microsoft Graph | `ConsentRequest.Read.All` |  |  |  |  |  | ✔ |  |  |
+| Microsoft Graph | `EntitlementManagement.Read.All` |  |  |  |  |  | ✔ |  |  |
+| Microsoft Graph | `SecurityIncident.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| Microsoft Graph | `SecurityAlert.Read.All` |  |  |  |  |  |  |  | ✔ |
+| Microsoft Graph | `SecurityIdentitiesSensors.Read.All` |  |  |  |  |  |  | ✔ |  |
+| Microsoft Graph | `eDiscovery.Read.All` |  |  |  |  |  |  |  | ✔ |
+| WindowsDefenderATP | `Machine.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| WindowsDefenderATP | `Vulnerability.Read.All` |  |  |  |  |  |  | ✔ | ✔ |
+| WindowsDefenderATP | `Alert.Read.All` |  |  |  |  |  |  |  | ✔ |
+| WindowsDefenderATP | `SecurityRecommendation.Read.All` |  |  |  |  |  |  | ✔ |  |
 
 If you use SharePoint access, its `Directory.Read.All` also covers what `User.Read.All`, `Group.Read.All`, `Device.Read.All`, `Application.Read.All`, `DelegatedPermissionGrant.Read.All`, `Organization.Read.All`, `Domain.Read.All` and `LicenseAssignment.Read.All` allow, so you can leave those out. The list Tenant Lens shows does this for you.
 

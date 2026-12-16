@@ -175,6 +175,10 @@ internal static class CheckHelpers
     public static (long Used, long Total)? Quota(JsonElement drive) =>
         Child(drive, "quota") is { } quota && Number(quota, "total") is > 0 and var total ? (Number(quota, "used"), total) : null;
 
+    /// <summary>True for a OneDrive: OneDrives live on the tenant's "-my" SharePoint host, other sites do not.</summary>
+    public static bool IsOneDrive(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.EndsWith("-my.sharepoint.com", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A size in bytes as people read it, such as 912 MB or 1.4 TB.</summary>
     public static string Size(long bytes)
     {

@@ -35,7 +35,7 @@ Secure mode keeps no token in memory between queries, so an unattended PC holds 
 
 At the first start, Tenant Lens asks which Microsoft products the tenant uses: Entra ID P1 and P2, Workload ID Premium, Entra Connect or Cloud Sync, Intune, SharePoint and OneDrive, Exchange Online, Defender for Endpoint, Defender XDR incidents, Defender for Identity and Purview eDiscovery. Microsoft Entra ID is always included.
 
-- Tabs, Cleanup report options, Tenant check areas and checks for products you do not choose are hidden and never run. For example, without Intune the Intune assignments tab and every device check are hidden; without SharePoint and OneDrive, the SharePoint access tab is.
+- Tabs, Cleanup report options, Tenant check areas and checks for products you do not choose are hidden and never run. For example, without Intune the Intune assignments tab and every device check are hidden; without SharePoint and OneDrive, the SharePoint access and SharePoint storage tabs are.
 - After you choose, Tenant Lens lists the permissions the app registration needs for those products, and can copy the list. It asks only for the least-privileged permissions: `Directory.Read.All` is listed only when you choose SharePoint and OneDrive, because the SharePoint access tab needs it; otherwise narrower directory permissions are listed instead.
 - Change the products in **Settings**. Tenant Lens then shows the updated list of permissions.
 
@@ -45,7 +45,7 @@ These work the same way on every tab:
 
 - **Sort:** click a column name to sort by it, A to Z. Click it again to sort Z to A. Results that arrive while a search is still running go straight to their sorted place.
 - **Resize:** drag the line between two column names to change a column's width.
-- **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has one extra column the table does not show: **Object ID** on Email hunt, **Group name** on Intune assignments and **URL** on SharePoint access. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
+- **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has extra columns the table does not show: **Object ID** on Email hunt, **Group name** on Intune assignments, **URL** on SharePoint access, and **Size in bytes** and **URL** on SharePoint storage. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
 
 > [!WARNING]
 > Exported files can contain sensitive tenant data: names and email addresses, group memberships, Intune configuration, and the locations of files and who can open them. Tenant Lens keeps data on your PC, but an exported file is no longer under its control. Save exports only where other people cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
@@ -245,6 +245,40 @@ When an item gives access in several ways, each one is on its own line. For a **
 - **`Directory.Read.All`**: lists the groups the person is a member of, directly and through nested groups. For an app, Microsoft Graph allows this only with `Directory.Read.All`.
 - **Graph `Sites.Read.All`**: lists every site, its document libraries, folders and files, and the permissions on each. It also allows reading file contents, which Tenant Lens never does.
 - **SharePoint `Sites.Read.All`**: reads each site's admins and the members of its SharePoint groups, which Microsoft Graph does not provide.
+
+## SharePoint storage
+
+Lists the largest folders across all SharePoint sites, to find what fills the tenant's storage. The SharePoint admin center shows how much each site uses, not which folders inside it.
+
+**Choose:** the minimum size, from 10 MB to 100 GB, and the depth, then select **Search**. While it runs, the button changes to **Stop**, which keeps what was found so far.
+
+### How the search works
+
+1. Lists every SharePoint site. OneDrives are left out: they are personal storage, and the User checker shows each one's use.
+2. Reads each document library's total size. A library smaller than the minimum is not opened.
+3. Lists the folders in each library. Microsoft Graph gives each folder's size with everything inside it, so a folder smaller than the minimum is not opened either: nothing inside it can be larger. This keeps the search short even in large tenants.
+4. Goes down as many levels as the depth: **1** lists the folders directly in each library, **2** also the folders inside them, **3** one level more.
+
+### Results
+
+At most 100 folders, the largest first. When more folders reach the minimum, the status line says how many.
+
+| Column | Meaning |
+| --- | --- |
+| Location | The site, the document library and the folders above this folder |
+| Size | The space the folder takes, with every file and folder inside it |
+| Folder | The folder's name. Double-click a row to open the folder in the browser |
+
+A folder and the folders inside it can both be listed, because each one's size includes everything inside it. The export adds **Size in bytes** and **URL**.
+
+### Limits
+
+- The size is what Microsoft Graph reports for the folder: current file versions. Earlier versions and the recycle bin also count toward the site's storage but are not in a folder's size.
+- Libraries and folders that cannot be read are listed in a warning above the results.
+
+### Permissions
+
+- **Graph `Sites.Read.All`**: lists every site, its document libraries and their folders with their sizes. It also allows reading file contents, which Tenant Lens never does.
 
 ## Cleanup report
 

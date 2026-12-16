@@ -27,6 +27,7 @@ A Windows desktop app created to provide Microsoft tenant administrators an easy
 | **Email hunt** | Finds the users and groups that use an email address as a primary address or alias. |
 | **Intune assignments** | Lists the Intune items assigned directly to a group, given the group's name or object ID. |
 | **SharePoint access** | Lists the SharePoint sites, libraries, folders and files a person can access, given their email address, UPN or object ID. |
+| **SharePoint storage** | Lists the 100 largest folders across all SharePoint sites, from a minimum size and up to three levels deep. |
 | **Cleanup report** | Lists users and devices with no activity for 90 days, and empty groups, so you can review them before removing them. It never deletes anything. |
 | **User requests** | Lists what users asked admins for: app consent requests, emails reported as phishing or junk, and access package requests, with the pending ones first. |
 | **Tenant check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. Also gathers the open recommendations from Secure Score, Entra ID and Defender for Endpoint. |

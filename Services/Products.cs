@@ -39,7 +39,7 @@ public static class Products
         new Product(WorkloadId, "Risky service principals."),
         new Product(EntraConnect, "Directory sync from Active Directory: last sync, sync errors, password hash sync."),
         new Product(Intune, "The Intune assignments tab, and device, compliance, BitLocker, LAPS and Apple checks."),
-        new Product(SharePoint, "The SharePoint access tab, the sharing level check, and the OneDrive storage of a user."),
+        new Product(SharePoint, "The SharePoint access and SharePoint storage tabs, the sharing level check, and the OneDrive storage of a user."),
         new Product(Exchange, "Mail flow of a user (message trace), emails users reported, and SPF, DKIM and DMARC records."),
         new Product(DefenderEndpoint, "Device onboarding, isolation, sensors, vulnerabilities and alerts."),
         new Product(DefenderXdr, "Open security incidents, also those involving a user."),
@@ -129,7 +129,7 @@ public static class Products
         }
         if (used.Contains(SharePoint))
         {
-            Add(Graph, "Sites.Read.All", "Sites, libraries, folders, files and their permissions: SharePoint access. OneDrive storage: User checker.");
+            Add(Graph, "Sites.Read.All", "Sites, libraries, folders, files and their permissions: SharePoint access. Folder sizes: SharePoint storage. OneDrive storage: User checker.");
             Add(Graph, "SharePointTenantSettings.Read.All", "Tenant sharing level: Tenant check.");
             Add(SharePointApi, "Sites.Read.All", "Site admins and SharePoint group members: SharePoint access.");
         }

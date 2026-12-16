@@ -17,7 +17,11 @@ namespace TenantLens.Controls;
 /// </summary>
 internal sealed class SortableResults<T>
 {
-    private sealed record Column(string Title, Func<T, string> Value, FontIcon Arrow);
+    private sealed record Column(string Title, Func<T, string> Value, FontIcon Arrow)
+    {
+        /// <summary>A number to sort by instead of the text, such as bytes for a size shown as "1.4 TB".</summary>
+        public Func<T, long>? Number { get; set; }
+    }
 
     private static readonly StringComparer Compare = StringComparer.CurrentCultureIgnoreCase;
 
@@ -268,6 +272,9 @@ internal sealed class SortableResults<T>
 
     public int Count => Items.Count;
 
+    /// <summary>Sorts the column by a number instead of its text, so "922 GB" comes before "1.5 TB".</summary>
+    public void SortByNumber(string title, Func<T, long> number) => _columns.Single(c => c.Title == title).Number = number;
+
     public void Clear() => Items.Clear();
 
     public void Add(T item)
@@ -316,9 +323,9 @@ internal sealed class SortableResults<T>
         column.Arrow.Glyph = _descending ? "\uE70D" : "\uE70E"; // Chevron down or up
 
         // OrderBy keeps equal items in their current order.
-        var sorted = (_descending
-            ? Items.OrderByDescending(column.Value, Compare)
-            : Items.OrderBy(column.Value, Compare)).ToList();
+        var sorted = (column.Number is { } number
+            ? (_descending ? Items.OrderByDescending(number) : Items.OrderBy(number))
+            : (_descending ? Items.OrderByDescending(column.Value, Compare) : Items.OrderBy(column.Value, Compare))).ToList();
         Items.Clear();
         foreach (var item in sorted)
         {
@@ -328,7 +335,9 @@ internal sealed class SortableResults<T>
 
     private int CompareItems(T a, T b)
     {
-        var result = Compare.Compare(_sortedBy!.Value(a), _sortedBy.Value(b));
+        var result = _sortedBy!.Number is { } number
+            ? number(a).CompareTo(number(b))
+            : Compare.Compare(_sortedBy.Value(a), _sortedBy.Value(b));
         return _descending ? -result : result;
     }
 }

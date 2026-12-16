@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly SortableResults<SearchResultItem> _results;
     private readonly SortableResults<IntuneAssignmentItem> _intuneResults;
     private readonly SortableResults<SharePointAccessItem> _sharePointResults;
+    private readonly SortableResults<SharePointFolderItem> _storageResults;
     private readonly SortableResults<CleanupItem> _cleanupResults;
     private readonly SortableResults<RequestItem> _requestResults;
     private readonly SortableResults<HealthCheckItem> _healthResults;
@@ -45,6 +46,7 @@ public sealed partial class MainWindow : Window
     private readonly AppConfig _config = AppConfig.Load();
     private readonly AppOnlyAuthService _appAuth = new();
     private CancellationTokenSource? _sharePointScan;
+    private CancellationTokenSource? _storageScan;
     private Task<string?>? _connection;
     private int _queries;
     private RectInt32 _titleBarPassthrough;
@@ -71,6 +73,10 @@ public sealed partial class MainWindow : Window
         _results.EnableHorizontalScroll(EmailTableScroll, EmailTable);
         _intuneResults.EnableHorizontalScroll(IntuneTableScroll, IntuneTable);
         _sharePointResults.EnableHorizontalScroll(SharePointTableScroll, SharePointTable);
+        _storageResults = new(StorageHeader, StorageResultsList, header,
+            ("Location", r => r.Location), ("Size", r => r.Size), ("Folder", r => r.Name));
+        _storageResults.SortByNumber("Size", r => r.Bytes);
+        _storageResults.EnableHorizontalScroll(StorageTableScroll, StorageTable);
         _cleanupResults = new(CleanupHeader, CleanupResultsList, header,
             ("Type", r => r.Type), ("Name", r => r.Name), ("Details", r => r.Details), ("Last activity", r => r.LastActivity),
             ("Created", r => r.Created), ("Reason", r => r.Reason), ("Status", r => r.Status), ("Object ID", r => r.ObjectId));
@@ -327,6 +333,7 @@ public sealed partial class MainWindow : Window
 
         IntuneTab.Visibility = Uses(Products.Intune) ? Visibility.Visible : Visibility.Collapsed;
         SharePointTab.Visibility = Uses(Products.SharePoint) ? Visibility.Visible : Visibility.Collapsed;
+        StorageTab.Visibility = Uses(Products.SharePoint) ? Visibility.Visible : Visibility.Collapsed;
         if (Tabs.SelectedItem is SelectorBarItem { Visibility: Visibility.Collapsed })
         {
             Tabs.SelectedItem = EmailTab;
@@ -857,6 +864,7 @@ public sealed partial class MainWindow : Window
     private void Disconnect()
     {
         _sharePointScan?.Cancel();
+        _storageScan?.Cancel();
         _appAuth.Disconnect();
         UpdateConnectState();
     }
@@ -958,6 +966,9 @@ public sealed partial class MainWindow : Window
     private async void SharePointExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_sharePointResults, "SharePoint access", SharePointStatusText, ("URL", r => r.Url));
 
+    private async void StorageExportButton_Click(object sender, RoutedEventArgs e) =>
+        await ExportAsync(_storageResults, "SharePoint storage", StorageStatusText, ("Size in bytes", r => r.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("URL", r => r.Url));
+
     private async void UserCheckExportButton_Click(object sender, RoutedEventArgs e) =>
         await ExportAsync(_userCheckResults, "User checker", UserCheckStatusText, ("Needs", r => r.Needs));
 
@@ -1021,6 +1032,7 @@ public sealed partial class MainWindow : Window
         EmailPanel.Visibility = sender.SelectedItem == EmailTab ? Visibility.Visible : Visibility.Collapsed;
         IntunePanel.Visibility = sender.SelectedItem == IntuneTab ? Visibility.Visible : Visibility.Collapsed;
         SharePointPanel.Visibility = sender.SelectedItem == SharePointTab ? Visibility.Visible : Visibility.Collapsed;
+        StoragePanel.Visibility = sender.SelectedItem == StorageTab ? Visibility.Visible : Visibility.Collapsed;
         CleanupPanel.Visibility = sender.SelectedItem == CleanupTab ? Visibility.Visible : Visibility.Collapsed;
         RequestsPanel.Visibility = sender.SelectedItem == RequestsTab ? Visibility.Visible : Visibility.Collapsed;
         HealthPanel.Visibility = sender.SelectedItem == HealthTab ? Visibility.Visible : Visibility.Collapsed;
@@ -1739,6 +1751,121 @@ public sealed partial class MainWindow : Window
             catch (Exception ex)
             {
                 SharePointStatusText.Text = "The link could not be opened: " + ex.Message;
+            }
+        }
+    }
+
+    private async void StorageSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        // While a search runs, the button stops it.
+        if (_storageScan is { } running)
+        {
+            // Shown before the await: the search may end while cancelling, and its cleanup re-enables the button.
+            StorageSearchButton.IsEnabled = false;
+            StorageStatusText.Text = "Stopping...";
+            await running.CancelAsync();
+            return;
+        }
+
+        var megabytes = (StorageMinimumBox.SelectedItem as ComboBoxItem)?.Tag is string size && long.TryParse(size, out var chosenSize) ? chosenSize : 1024;
+        var minimum = megabytes * (1L << 20);
+        var depth = (StorageDepthBox.SelectedItem as ComboBoxItem)?.Tag is string tag && int.TryParse(tag, out var chosen) ? chosen : 1;
+        if (!await EnsureConnectedAsync(StorageStatusText, StorageSearchButton))
+        {
+            return;
+        }
+        QueryStarted();
+
+        _storageResults.Clear();
+        StorageWarning.IsOpen = false;
+        UpdateStorageEmptyState("Searching...", "Reading the size of folders across all sites. In a large tenant this can take a few minutes.");
+        StorageProgress.IsActive = true;
+        StorageSearchButton.Content = "Stop";
+        StorageStatusText.Text = "Listing the sites...";
+        using var scan = _storageScan = new CancellationTokenSource();
+        try
+        {
+            var progress = new Progress<SharePointStorageProgress>(p =>
+            {
+                // Updates can arrive after the search has ended; they must not replace the final message.
+                if (ReferenceEquals(_storageScan, scan) && !scan.IsCancellationRequested)
+                {
+                    StorageStatusText.Text = $"Searched {p.SitesDone:N0} of {p.SitesTotal:N0} sites...";
+                }
+            });
+            var options = new SharePointStorageOptions(minimum, depth);
+            var result = await new SharePointStorageService(GraphTokenAsync).SearchAsync(options, progress, scan.Token);
+            ShowStorageResult(result, CheckHelpers.Size(minimum));
+        }
+        catch (OperationCanceledException) when (scan.IsCancellationRequested)
+        {
+            StorageStatusText.Text = "Stopped before the sites were listed.";
+            UpdateStorageEmptyState("Stopped", "Search again to start over.");
+        }
+        catch (Exception ex)
+        {
+            StorageStatusText.Text = "Search failed: " + ex.Message;
+            UpdateStorageEmptyState("Search failed", "See the message below.");
+        }
+        finally
+        {
+            _storageScan = null;
+            StorageProgress.IsActive = false;
+            StorageSearchButton.Content = "Search";
+            StorageSearchButton.IsEnabled = true;
+            QueryEnded();
+        }
+    }
+
+    /// <param name="minimum">The minimum size as the user chose it, such as 1 GB.</param>
+    private void ShowStorageResult(SharePointStorageResult result, string minimum)
+    {
+        foreach (var item in result.Items)
+        {
+            _storageResults.Add(item);
+        }
+
+        var scope = $"{result.SitesDone:N0} of {result.SitesTotal:N0} sites searched";
+        var shown = result.Found > result.Items.Count ? $"the {result.Items.Count:N0} largest of {result.Found:N0} folders" : $"{result.Found:N0} folder(s)";
+        StorageStatusText.Text = result.Found == 0
+            ? (result.Stopped ? $"Stopped. No folder found yet ({scope})." : $"No folder of {minimum} or more ({scope}).")
+            : $"{(result.Stopped ? "Stopped. " : string.Empty)}Showing {shown} of {minimum} or more, largest first ({scope}). Double-click a folder to open it.";
+        UpdateStorageEmptyState(
+            result.Stopped ? "Stopped" : "No large folders",
+            result.Stopped ? "Nothing was found before the search was stopped." : "No folder reaches the minimum size. Lower it to see more.");
+
+        if (result.Failures.Count > 0)
+        {
+            const int Shown = 100;
+            StorageWarning.Title = $"Results may be incomplete: {result.Failures.Count:N0} place(s) could not be read";
+            StorageWarningText.Text = string.Join(Environment.NewLine, result.Failures.Take(Shown))
+                + (result.Failures.Count > Shown ? $"{Environment.NewLine}...and {result.Failures.Count - Shown:N0} more." : string.Empty);
+            StorageWarning.IsOpen = true;
+        }
+    }
+
+    private void UpdateStorageEmptyState(string title, string detail)
+    {
+        StorageEmptyTitle.Text = title;
+        StorageEmptyDetail.Text = detail;
+        StorageEmptyPanel.Visibility = _storageResults.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StorageResultsList.Visibility = _storageResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StorageExportButton.IsEnabled = _storageResults.Count > 0;
+    }
+
+    private async void StorageResultsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        // Opens HTTPS links only, so a link returned by the server cannot start another program.
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is SharePointFolderItem item
+            && Uri.TryCreate(item.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+        {
+            try
+            {
+                await Launcher.LaunchUriAsync(uri);
+            }
+            catch (Exception ex)
+            {
+                StorageStatusText.Text = "The link could not be opened: " + ex.Message;
             }
         }
     }
