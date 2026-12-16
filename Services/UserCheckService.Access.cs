@@ -9,7 +9,7 @@ using static TenantLens.Services.CheckHelpers;
 namespace TenantLens.Services;
 
 // What the user can reach and what changed around them: admin roles, security info changes, inbox rules, consented
-// apps and sign-ins from new countries.
+// apps, sign-ins from new countries and OneDrive storage.
 public sealed partial class UserCheckService
 {
     /// <summary>Sign-ins this far back are the history that new countries are compared with.</summary>
@@ -30,6 +30,31 @@ public sealed partial class UserCheckService
         yield return new Check(UserArea, "Suspicious inbox rules", "MailboxSettings.Read, Domain.Read.All", () => InboxRulesAsync(id));
         yield return new Check(UserArea, "Apps the user consented to", "DelegatedPermissionGrant.Read.All, Application.Read.All", () => ConsentedAppsAsync(id));
         yield return new Check(UserArea, $"Sign-ins from new countries (last {SignInDays} days)", "AuditLog.Read.All (Entra ID P1)", () => NewCountriesAsync(id));
+        yield return new Check(UserArea, "OneDrive storage", "Sites.Read.All", () => OneDriveStorageAsync(id));
+    }
+
+    /// <summary>The user's OneDrive storage against its limit: 90% or more is an issue, because a full OneDrive stops syncing.</summary>
+    private async Task<HealthOutcome> OneDriveStorageAsync(string id)
+    {
+        // Only "not found" means no OneDrive; a refusal passes on, so a missing permission shows as n/a.
+        var drive = await IfExists(async () =>
+        {
+            using var document = await _graph.GetAsync(Graph + $"users/{id}/drive?$select=quota", _ct);
+            return (object)document.RootElement.Clone();
+        });
+        if (drive is not JsonElement found)
+        {
+            return HealthOutcome.NotApplicable("The user has no OneDrive. It is created the first time they open it.");
+        }
+        if (Quota(found) is not { } quota)
+        {
+            return HealthOutcome.NotApplicable("Microsoft Graph gives no storage limit for this OneDrive.");
+        }
+
+        var usage = $"{Size(quota.Used)} of {Size(quota.Total)} ({Percent(quota.Used, quota.Total)}%)";
+        return quota.Used >= StorageWarningShare * quota.Total
+            ? HealthOutcome.Issue($"OneDrive uses {usage}. A full OneDrive no longer accepts or syncs files: raise its limit, or ask the user to delete files.")
+            : HealthOutcome.Pass($"OneDrive uses {usage}, under {StorageWarningPercent} of its limit.");
     }
 
     private async Task<HealthOutcome> AdminRolesAsync(string id)

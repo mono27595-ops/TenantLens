@@ -481,6 +481,7 @@ Looks for problems around one person: their account, their sign-ins, and each de
 | | Suspicious inbox rules | An enabled inbox rule forwards or redirects mail outside the organization, deletes mail, or marks it as read, which hides it. Forwarding inside the organization is listed without an issue. Reads the rules, not the mail (Exchange Online) |
 | | Apps the user consented to | The user consented to an app that can reach their mail, files, chats, contacts or calendar, or change data. Unverified publishers are marked. Such access survives a password reset |
 | | Sign-ins from new countries (last 7 days) | A successful sign-in came from a country not seen in the 23 days before. Catches sign-ins Microsoft did not mark as risky (Entra ID P1) |
+| | OneDrive storage | The user's OneDrive uses 90% or more of its storage limit; a full OneDrive no longer accepts or syncs files. n/a when the user has no OneDrive yet (SharePoint and OneDrive) |
 | Each Intune device | Compliance | The device is not compliant, with the failing policies and settings |
 | | Configuration profiles | A profile has an error or conflict on the device |
 | | App installs | An app failed to install on the device |
@@ -511,6 +512,7 @@ Each check needs only its own permissions; a check whose permission is missing s
 - **`IdentityRiskyUser.Read.All`**: the user's risk level (Entra ID P2).
 - **`DeviceManagementManagedDevices.Read.All`**, **`DeviceManagementConfiguration.Read.All`**, **`DeviceManagementApps.Read.All`**: the user's Intune devices, their compliance, profiles, app installs, encryption and Defender antivirus state.
 - **`ExchangeMessageTrace.Read.All`**: failed or blocked mail, from the message trace: senders, recipients, subjects and delivery status, not message content. It needs a one-time setup step in the tenant (see the [setup guide](entra-setup.md#4-add-the-permissions)).
+- **`Sites.Read.All`**: OneDrive storage used and its limit. It also allows reading the files in every site and OneDrive, which Tenant Lens never does.
 - **`MailboxSettings.Read`**: suspicious inbox rules. It reads every user's inbox rules and mailbox settings, such as automatic replies, but not their mail.
 - **`SecurityIncident.Read.All`**, **`SecurityAlert.Read.All`**: open incidents involving the user, found through the alerts in each incident.
 - **`eDiscovery.Read.All`**: eDiscovery holds. It can also read the cases, searches and results in Purview eDiscovery.

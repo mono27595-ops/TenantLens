@@ -48,6 +48,7 @@ public class UserCheckServiceTests
                 """{"type":"Isolate","status":"Succeeded","creationDateTimeUtc":"2026-12-01T00:00:00Z"}""",
                 """{"type":"RestrictCodeExecution","status":"Failed","creationDateTimeUtc":"2026-12-02T00:00:00Z"}"""),
             ["api/machines"] = V("""{"id":"mde1","aadDeviceId":"d1","healthStatus":"Active","riskScore":"Low","exposureLevel":"Low","lastSeen":"2026-12-12T00:00:00Z"}"""),
+            ["users/u1/drive"] = """{"quota":{"total":1099511627776,"used":5368709120}}""",
         };
 
         public FakeGraph Graph { get; } = new();
@@ -79,7 +80,8 @@ public class UserCheckServiceTests
 
         Assert.Equal("Jane Doe", result.UserName);
         Assert.All(result.Items, i => Assert.True(i.Result == "Pass", $"{i.Area} / {i.Check}: {i.Result}: {i.Details}"));
-        Assert.Equal(17, result.Items.Count(i => i.Area == "Account"));
+        Assert.Equal(18, result.Items.Count(i => i.Area == "Account"));
+        Assert.Equal("OneDrive uses 5 GB of 1 TB (0%), under 90% of its limit.", ByName(result)["Account|OneDrive storage"].Details);
         Assert.Equal(9, result.Items.Count(i => i.Area == "LAPTOP-1"));
         Assert.Equal((result.Items.Count, result.Items.Count), progress.Items.Last());
         Assert.All(progress.Items, p => Assert.Equal(result.Items.Count, p.Total));
@@ -130,6 +132,7 @@ public class UserCheckServiceTests
             """{"type":"Unisolate","status":"Succeeded","creationDateTimeUtc":"2026-12-01T00:00:00Z"}""",
             """{"type":"RestrictCodeExecution","status":"Pending","creationDateTimeUtc":"2026-12-11T00:00:00Z"}""");
         a["api/machines"] = V("""{"id":"mde1","aadDeviceId":"d1","healthStatus":"ImpairedCommunication","riskScore":"High","exposureLevel":"High","lastSeen":"2026-11-01T00:00:00Z"}""");
+        a["users/u1/drive"] = """{"quota":{"total":1099511627776,"used":989560464999}}""";
 
         var result = await tenant.CheckAsync();
 
@@ -159,7 +162,25 @@ public class UserCheckServiceTests
         Assert.Contains("PDF Helper (Mail.Read; unverified publisher)", items["Account|Apps the user consented to"].Details, StringComparison.Ordinal);
         Assert.Contains("XX, Faraway on ", items["Account|Sign-ins from new countries (last 7 days)"].Details, StringComparison.Ordinal);
         Assert.Contains("(OfficeHome, 203.0.113.9)", items["Account|Sign-ins from new countries (last 7 days)"].Details, StringComparison.Ordinal);
+        Assert.StartsWith("OneDrive uses 922 GB of 1 TB (90%).", items["Account|OneDrive storage"].Details, StringComparison.Ordinal);
         Assert.Contains(tenant.Graph.Requests, r => r.Url.Contains("createdDateTime ge 2026-11-12T12:00:00Z and status/errorCode eq 0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_user_without_OneDrive_is_not_applicable_and_a_refusal_is_not_a_pass()
+    {
+        var withoutOneDrive = new Tenant();
+        withoutOneDrive.Graph.Get("users/u1/drive", """{"error":{"code":"itemNotFound","message":"Not found"}}""", HttpStatusCode.NotFound);
+        var refused = new Tenant();
+        refused.Graph.Get("users/u1/drive", """{"error":{"code":"accessDenied","message":"Access denied"}}""", HttpStatusCode.Forbidden);
+
+        var missing = ByName(await withoutOneDrive.CheckAsync())["Account|OneDrive storage"];
+        var denied = ByName(await refused.CheckAsync())["Account|OneDrive storage"];
+
+        Assert.Equal("n/a", missing.Result);
+        Assert.StartsWith("The user has no OneDrive.", missing.Details, StringComparison.Ordinal);
+        Assert.Equal("n/a", denied.Result);
+        Assert.Contains("Sites.Read.All", denied.Details, StringComparison.Ordinal);
     }
 
     [Fact]

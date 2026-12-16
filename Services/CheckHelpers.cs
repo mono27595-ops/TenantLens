@@ -162,4 +162,34 @@ internal static class CheckHelpers
 
     public static string Count(int count, string singular, string? plural = null) =>
         $"{count:N0} {(count == 1 ? singular : plural ?? singular + "s")}";
+
+    /// <summary>The share of its storage limit a OneDrive may use before the User checker reports it.</summary>
+    public const double StorageWarningShare = 0.9;
+
+    /// <summary>The share above as messages show it, the same on every PC: "90%".</summary>
+    public static string StorageWarningPercent { get; } = $"{(int)Math.Round(StorageWarningShare * 100)}%";
+
+    /// <summary>
+    /// The storage a drive uses and its limit, from its Graph quota, or null when Graph gives no limit.
+    /// </summary>
+    public static (long Used, long Total)? Quota(JsonElement drive) =>
+        Child(drive, "quota") is { } quota && Number(quota, "total") is > 0 and var total ? (Number(quota, "used"), total) : null;
+
+    /// <summary>A size in bytes as people read it, such as 912 MB or 1.4 TB.</summary>
+    public static string Size(long bytes)
+    {
+        string[] units = { "bytes", "KB", "MB", "GB", "TB", "PB" };
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return unit == 0 ? bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes" : value.ToString(value < 10 ? "0.#" : "0", CultureInfo.InvariantCulture) + " " + units[unit];
+    }
+
+    /// <summary>Used storage as a whole percentage of the limit, rounded down so 89.9% does not show as 90%.</summary>
+    public static int Percent(long used, long total) => (int)Math.Floor(used * 100.0 / total);
 }

@@ -73,6 +73,7 @@ public sealed partial class UserCheckService
         ("eDiscovery holds", Products.Purview),
         ("Suspicious inbox rules", Products.Exchange),
         ("Sign-ins from new countries", Products.EntraP1),
+        ("OneDrive storage", Products.SharePoint),
     };
 
     /// <summary>The products the tenant uses; checks for other products are skipped. Null runs every check.</summary>

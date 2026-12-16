@@ -99,7 +99,7 @@ Never add a permission that contains `Write`: all of these are read-only, and Te
 | Microsoft Graph | `DeviceManagementManagedDevices.Read.All` |  |  |  | ✔ |  | ✔ | ✔ |
 | Microsoft Graph | `BitlockerKey.ReadBasic.All` |  |  |  |  |  | ✔ |  |
 | Microsoft Graph | `DeviceLocalCredential.ReadBasic.All` |  |  |  |  |  | ✔ |  |
-| Microsoft Graph | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
+| Microsoft Graph | `Sites.Read.All` |  |  | ✔ |  |  |  | ✔ |
 | SharePoint | `Sites.Read.All` |  |  | ✔ |  |  |  |  |
 | Microsoft Graph | `SharePointTenantSettings.Read.All` |  |  |  |  |  | ✔ |  |
 | Microsoft Graph | `ExchangeMessageTrace.Read.All` |  |  |  |  |  |  | ✔ |

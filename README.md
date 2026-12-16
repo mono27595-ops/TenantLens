@@ -30,7 +30,7 @@ A Windows desktop app created to provide Microsoft tenant administrators an easy
 | **Cleanup report** | Lists users and devices with no activity for 90 days, and empty groups, so you can review them before removing them. It never deletes anything. |
 | **User requests** | Lists what users asked admins for: app consent requests, emails reported as phishing or junk, and access package requests, with the pending ones first. |
 | **Tenant check** | Checks identity, apps, devices, Defender, email DNS records and licences across the tenant, and lists each check as Pass, Issue or n/a. Also gathers the open recommendations from Secure Score, Entra ID and Defender for Endpoint. |
-| **User checker** | Checks one person's account, sign-ins, admin roles, inbox rules, consented apps and Intune devices, and lists the problems found. |
+| **User checker** | Checks one person's account, sign-ins, admin roles, inbox rules, consented apps, OneDrive storage and Intune devices, and lists the problems found. |
 
 See [Features](docs/features.md) for how each tab searches and what its results mean.
 
