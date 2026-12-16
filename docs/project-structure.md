@@ -25,7 +25,7 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, SharePoint storage, Cleanup report, User requests, Tenant check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode), and connecting, with the Windows Hello prompt before a TPM key is used and Excel export. |
+| `MainWindow.xaml(.cs)` | The main window with the Email hunt, Intune assignments, SharePoint access, SharePoint storage, Cleanup report, User requests, Tenant check and User checker tabs, the title bar buttons (Settings, About, and Connect when Stay connected is chosen instead of secure mode), connecting (with the Windows Hello prompt before a TPM key is used) and Excel export. |
 | `SettingsDialog.xaml(.cs)` | Tenant ID, Client ID, certificate (from the Windows store, key in the TPM or kept by Windows Hello), secure mode, products and theme. |
 
 ## Controls
@@ -62,7 +62,7 @@ TenantLens/
 | `CleanupService.cs` | Cleanup report: lists inactive users and devices, and empty groups. |
 | `RequestsService.cs` | User requests: app consent requests, reported emails and access package requests. |
 | `HealthCheckService*.cs` | Tenant check (named Health check in the code), one file per area: connectors, identity, applications, Intune, Defender, email DNS, SharePoint, licensing and service, and recommendations from Microsoft's own panels. `HealthCheckService.Policies.cs` holds the Conditional Access, default permission and cross-tenant checks, and finds admins through groups. `HealthCheckService.Products.cs` lists which products each check needs. |
-| `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. `UserCheckService.Security.cs` adds mail trace, incidents, eDiscovery holds and Defender for Endpoint checks; `UserCheckService.Access.cs` adds admin roles, security info changes, inbox rules, consented apps and new countries. |
+| `UserCheckService.cs` | User checker: the account, sign-ins and Intune devices of one person. `UserCheckService.Security.cs` adds mail trace, incidents, eDiscovery holds and Defender for Endpoint checks; `UserCheckService.Access.cs` adds admin roles, security info changes, inbox rules, consented apps, new countries and OneDrive storage. |
 | `CrashReport.cs` | The text written to error.log when the app crashes: error types and code locations, never messages. |
 | `Products.cs` | The products the tenant uses, and the least-privileged permissions each needs. |
 | `CheckHelpers.cs` | Shared by the tenant check and user checker: running one check, and reading API answers. |
@@ -88,7 +88,7 @@ TenantLens/
 | File | Purpose |
 | --- | --- |
 | `TenantLens.Tests.csproj` | Compiles `Services/` and `Models/` directly, without WinUI. Has its own `packages.lock.json`. |
-| `*Tests.cs` | One test class per service. |
+| `*Tests.cs` | One test class per service, and one for the helpers the checks share. |
 | `Fakes/FakeGraph.cs` | Stands in for Graph and SharePoint, so no test calls a real tenant. |
 | `TempFolder.cs` | A temporary folder per test, so tests never touch the user's real files. |
 

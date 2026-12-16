@@ -43,14 +43,14 @@ At the first start, Tenant Lens asks which Microsoft products the tenant uses: E
 
 These work the same way on every tab:
 
-- **Sort:** click a column name to sort by it, A to Z. Click it again to sort Z to A. Results that arrive while a search is still running go straight to their sorted place.
+- **Sort:** click a column name to sort by it, A to Z. Click it again to sort Z to A. Sizes sort by the real size, so 922 GB comes before 1.5 TB. Results that arrive while a search is still running go straight to their sorted place.
 - **Resize:** drag the line between two column names to change a column's width.
 - **Export to Excel:** saves the results, in the order shown, to an `.xlsx` file named `Tenant Lens - <tab> - <date and time>`. The export has extra columns the table does not show: **Object ID** on Email hunt, **Group name** on Intune assignments, **URL** on SharePoint access, and **Size in bytes** and **URL** on SharePoint storage. Every cell is saved as text, so nothing in the results can run as a formula when the file is opened.
+- **Status line:** under the results, it shows how many results were found, or why the search failed.
+- **Warnings:** on Intune assignments, SharePoint access, SharePoint storage, Cleanup report and User requests, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email hunt has no partial results: if a query fails, the status line shows the error.
 
 > [!WARNING]
 > Exported files can contain sensitive tenant data: names and email addresses, group memberships, Intune configuration, and the locations of files and who can open them. Tenant Lens keeps data on your PC, but an exported file is no longer under its control. Save exports only where other people cannot read them, share them only with people allowed to see that data, and delete them when no longer needed.
-- **Status line:** under the results, it shows how many results were found, or why the search failed.
-- **Warnings:** on Intune assignments, SharePoint access, Cleanup report and User requests, when part of the tenant could not be read, a warning bar above the results says which part and why. The remaining results are still shown, but may be incomplete. Email hunt has no partial results: if a query fails, the status line shows the error.
 
 ## Email hunt
 
@@ -273,7 +273,7 @@ A folder and the folders inside it can both be listed, because each one's size i
 
 ### Limits
 
-- The size is what Microsoft Graph reports for the folder: current file versions. Earlier versions and the recycle bin also count toward the site's storage but are not in a folder's size.
+- The size is what Microsoft Graph reports for the folder. A site's storage in the SharePoint admin center can be larger, because it also counts things that are not in any folder, such as the recycle bin.
 - Libraries and folders that cannot be read are listed in a warning above the results.
 
 ### Permissions
@@ -494,7 +494,7 @@ Each check needs only its own permissions; a check whose permission is missing s
 
 ## User checker
 
-Looks for problems around one person: their account, their sign-ins, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Tenant check tab. The **Source** column shows whether it is about the account or a device.
+Looks for problems around one person: their account, sign-ins, mailbox and OneDrive, and each device Intune lists for them. Enter the person's UPN, email address or object ID and select **Check**. Each check is listed as **Pass**, **Issue** or **n/a**, as on the Tenant check tab. The **Source** column shows whether it is about the account or a device.
 
 | Source | Check | Issue when |
 | --- | --- | --- |
