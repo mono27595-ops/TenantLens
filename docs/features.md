@@ -6,7 +6,7 @@ Every tab only reads. Tenant Lens sends nothing but GET requests to Microsoft Gr
 
 ## Before you search
 
-- Select **Connect** at the top right first. If you start a search while disconnected, Tenant Lens connects first and then runs it.
+- Just run the search: Tenant Lens connects first when it is not connected (see [Secure mode](#secure-mode)). A search started while another tab is still connecting waits for that connection.
 - Spaces, line breaks and invisible characters copied along with a value (such as zero-width spaces) are removed before the search, and the field shows the cleaned value.
 - Values that cannot be a valid address, name or ID are rejected before anything is sent to the tenant.
 - Press **Enter** in a search box to search.

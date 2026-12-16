@@ -44,7 +44,7 @@ public sealed partial class MainWindow : Window
     private readonly AppConfig _config = AppConfig.Load();
     private readonly AppOnlyAuthService _appAuth = new();
     private CancellationTokenSource? _sharePointScan;
-    private bool _connecting;
+    private Task<string?>? _connection;
     private int _queries;
     private RectInt32 _titleBarPassthrough;
 
@@ -463,6 +463,12 @@ public sealed partial class MainWindow : Window
 
     private async Task RunSearchAsync()
     {
+        // Enter in the box also starts a search, so a search that is running or connecting is not started twice.
+        if (!SearchButton.IsEnabled)
+        {
+            return;
+        }
+
         var email = EmailBox.Text = InputText.Clean(EmailBox.Text);
         if (email.Length == 0)
         {
@@ -475,7 +481,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!await EnsureConnectedAsync(StatusText))
+        if (!await EnsureConnectedAsync(StatusText, SearchButton))
         {
             return;
         }
@@ -509,8 +515,11 @@ public sealed partial class MainWindow : Window
 
     private Task<string> GraphTokenAsync() => _appAuth.GetTokenAsync(AppOnlyAuthService.GraphResource, CancellationToken.None);
 
-    /// <summary>True when connected, after running Connect if needed. Otherwise shows why in the status line.</summary>
-    private async Task<bool> EnsureConnectedAsync(TextBlock status)
+    /// <summary>
+    /// True when connected, after connecting if needed. Otherwise shows why in the status line. The tab's button is
+    /// off while connecting, so a second click cannot start the same query twice once the connection is made.
+    /// </summary>
+    private async Task<bool> EnsureConnectedAsync(TextBlock status, Control button)
     {
         if (_appAuth.IsConnected)
         {
@@ -518,6 +527,8 @@ public sealed partial class MainWindow : Window
         }
 
         string? error;
+        var wasEnabled = button.IsEnabled;
+        button.IsEnabled = false;
         try
         {
             // In secure mode the Connect button is hidden, so the tab's status line shows the connection starting.
@@ -526,8 +537,12 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            // The file picker or a dialog failed. The tabs call this before their own try, so it is caught here.
+            // A dialog failed. The tabs call this before their own try, so it is caught here.
             error = "Could not connect: " + ex.Message;
+        }
+        finally
+        {
+            button.IsEnabled = wasEnabled;
         }
 
         if (!_appAuth.IsConnected)
@@ -551,7 +566,7 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                // The file picker or a dialog failed. An unhandled error would close the app.
+                // A dialog failed. An unhandled error would close the app.
                 SetStatus("Could not connect: " + ex.Message);
             }
             return;
@@ -566,18 +581,19 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Connects with the saved certificate from the Windows store, or one the user chooses now. No password is asked
-    /// for: Windows signs with the key in the TPM, or after the user's Windows Hello gesture.
+    /// Connects, or joins the connection already being made: a query started while another one connects, for example
+    /// during a Windows Hello prompt, waits for that connection instead of failing.
     /// Returns a message for the status line when it could not connect, or null.
     /// </summary>
-    private async Task<string?> ConnectAsync()
-    {
-        if (_connecting)
-        {
-            return null;
-        }
+    private Task<string?> ConnectAsync() =>
+        _connection is { IsCompleted: false } running ? running : _connection = ConnectOnceAsync();
 
-        _connecting = true;
+    /// <summary>
+    /// Connects with the saved certificate from the Windows store, or one the user chooses now. No password is asked
+    /// for: Windows signs with the key in the TPM, or after the user's Windows Hello gesture.
+    /// </summary>
+    private async Task<string?> ConnectOnceAsync()
+    {
         try
         {
             if (string.IsNullOrWhiteSpace(_config.TenantId) || string.IsNullOrWhiteSpace(_config.ClientId))
@@ -603,7 +619,6 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            _connecting = false;
             UpdateConnectState();
         }
     }
@@ -995,7 +1010,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!await EnsureConnectedAsync(IntuneStatusText))
+        if (!await EnsureConnectedAsync(IntuneStatusText, IntuneSearchButton))
         {
             return;
         }
@@ -1092,7 +1107,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!await EnsureConnectedAsync(CleanupStatusText))
+        if (!await EnsureConnectedAsync(CleanupStatusText, CleanupSearchButton))
         {
             return;
         }
@@ -1161,7 +1176,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!await EnsureConnectedAsync(RequestsStatusText))
+        if (!await EnsureConnectedAsync(RequestsStatusText, RequestsSearchButton))
         {
             return;
         }
@@ -1302,7 +1317,7 @@ public sealed partial class MainWindow : Window
             HealthStatusText.Text = "Choose at least one area to check.";
             return;
         }
-        if (!HealthRunButton.IsEnabled || !await EnsureConnectedAsync(HealthStatusText))
+        if (!HealthRunButton.IsEnabled || !await EnsureConnectedAsync(HealthStatusText, HealthRunButton))
         {
             return;
         }
@@ -1389,7 +1404,7 @@ public sealed partial class MainWindow : Window
             UserCheckStatusText.Text = "Enter a valid email address, UPN or object ID, such as jane.doe@contoso.com.";
             return;
         }
-        if (!await EnsureConnectedAsync(UserCheckStatusText))
+        if (!await EnsureConnectedAsync(UserCheckStatusText, UserCheckButton))
         {
             return;
         }
@@ -1542,7 +1557,7 @@ public sealed partial class MainWindow : Window
 
     private async void SharePointUserBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && _sharePointScan is null)
+        if (e.Key == VirtualKey.Enter && _sharePointScan is null && SharePointSearchButton.IsEnabled)
         {
             await RunSharePointSearchAsync();
         }
@@ -1568,7 +1583,7 @@ public sealed partial class MainWindow : Window
                 : "Enter a valid email address or UPN, or an object ID such as 00000000-0000-0000-0000-000000000000.";
             return;
         }
-        if (!await EnsureConnectedAsync(SharePointStatusText))
+        if (!await EnsureConnectedAsync(SharePointStatusText, SharePointSearchButton))
         {
             return;
         }
