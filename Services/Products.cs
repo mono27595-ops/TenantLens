@@ -86,18 +86,18 @@ public static class Products
         else
         {
             Add(Graph, "User.Read.All", "Users: Email hunt, Cleanup report, Health check, User checker.");
-            Add(Graph, "Group.Read.All", "Groups: Email hunt, Cleanup report, Health check.");
-            Add(Graph, "Device.Read.All", "Entra devices: Cleanup report.");
-            Add(Graph, "Application.Read.All", "App registrations and enterprise apps: Health check.");
-            Add(Graph, "DelegatedPermissionGrant.Read.All", "Consent given to apps: Health check.");
+            Add(Graph, "Group.Read.All", "Groups: Email hunt, Intune assignments, Cleanup report, Health check, User checker.");
+            Add(Graph, "Device.Read.All", "Entra devices: Cleanup report, Health check.");
+            Add(Graph, "Application.Read.All", "App registrations and enterprise apps: Health check, User checker.");
+            Add(Graph, "DelegatedPermissionGrant.Read.All", "Consent given to apps: Health check, User checker.");
             Add(Graph, "Organization.Read.All", "Organization profile and contacts: Health check.");
-            Add(Graph, "Domain.Read.All", "Domains and their email records: Health check.");
+            Add(Graph, "Domain.Read.All", "Domains and their email records: Health check, User checker.");
             Add(Graph, "LicenseAssignment.Read.All", "Licences and subscriptions: Health check.");
         }
 
         Add(Graph, "AuditLog.Read.All", "Audit logs, and with Entra ID P1 sign-in logs and MFA registration. It can read all sign-in and audit logs.");
         Add(Graph, "Policy.Read.All", "Conditional Access, security defaults, guest and consent settings: Health check.");
-        Add(Graph, "RoleManagement.Read.Directory", "Admin roles and PIM: Health check.");
+        Add(Graph, "RoleManagement.Read.Directory", "Admin roles and PIM: Health check, User checker.");
         Add(Graph, "SecurityEvents.Read.All", "Secure Score and its improvement actions: Health check.");
         Add(Graph, "DirectoryRecommendations.Read.All", "Entra ID recommendations: Health check.");
         Add(Graph, "ConsentRequest.Read.All", "Requests from users to approve an app: User requests.");
