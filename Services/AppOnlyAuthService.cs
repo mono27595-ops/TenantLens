@@ -49,6 +49,12 @@ public sealed class AppOnlyAuthService
     /// </summary>
     public const string WindowsHelloProvider = "Microsoft Passport Key Storage Provider";
 
+    /// <summary>
+    /// The object identifier of RSA public keys. Only RSA certificates are listed, as the setup guide creates; reading
+    /// the identifier opens no key.
+    /// </summary>
+    private const string RsaOid = "1.2.840.113549.1.1.1";
+
     private IConfidentialClientApplication? _app;
     private X509Certificate2? _certificate;
 
@@ -104,13 +110,13 @@ public sealed class AppOnlyAuthService
     /// or by Windows Hello, and not expired. Reading the list opens no key and asks for nothing.
     /// </summary>
     public static IReadOnlyList<StoreCertificate> ListStoreCertificates() =>
-        WithStore(certificates => Usable(certificates, DateTime.Now, ProtectionOf));
+        FromStore(ReadPersonalStore, certificates => Usable(certificates, DateTime.Now, ProtectionOf));
 
     /// <summary>The usable certificates of a collection: TPM keys first, then by the latest expiry.</summary>
     internal static IReadOnlyList<StoreCertificate> Usable(
         X509Certificate2Collection certificates, DateTime now, Func<X509Certificate2, KeyProtection> protection) =>
         certificates
-            .Where(c => c.HasPrivateKey && c.NotAfter >= now && c.NotBefore <= now && c.GetRSAPublicKey() is not null)
+            .Where(c => c.HasPrivateKey && c.NotAfter >= now && c.NotBefore <= now && c.PublicKey.Oid.Value == RsaOid)
             .Select(c => new StoreCertificate(c.Thumbprint, c.GetNameInfo(X509NameType.SimpleName, false), c.NotAfter, protection(c)))
             .Where(c => c.Protection != KeyProtection.None)
             .OrderBy(c => c.Protection == KeyProtection.Tpm ? 0 : 1)
@@ -145,7 +151,7 @@ public sealed class AppOnlyAuthService
     /// neither in the TPM nor kept by Windows Hello.
     /// </summary>
     public static X509Certificate2 LoadFromStore(string thumbprint) =>
-        WithStore(certificates => Select(certificates, thumbprint, DateTime.Now, ProtectionOf));
+        FromStore(ReadPersonalStore, certificates => Select(certificates, thumbprint, DateTime.Now, ProtectionOf));
 
     /// <summary>
     /// A copy of the certificate with this thumbprint, after checking it. The copy is the caller's to dispose, so the
@@ -165,6 +171,10 @@ public sealed class AppOnlyAuthService
         {
             throw new CryptographicException($"The certificate expired on {found.NotAfter:yyyy-MM-dd}. Create a new one.");
         }
+        if (found.NotBefore > now)
+        {
+            throw new CryptographicException($"The certificate is valid only from {found.NotBefore:yyyy-MM-dd HH:mm}. Wait until then, or choose another one in Settings.");
+        }
         if (protection(found) == KeyProtection.None)
         {
             throw new CryptographicException(
@@ -174,12 +184,13 @@ public sealed class AppOnlyAuthService
         return new X509Certificate2(found);
     }
 
-    /// <summary>Runs a function on the certificates of the current user's personal store, then disposes them.</summary>
-    private static T WithStore<T>(Func<X509Certificate2Collection, T> use)
+    /// <summary>
+    /// Runs a function on certificates read from a store, then disposes them, also when the function throws. Tests
+    /// pass certificates made in memory, so they never read the user's store.
+    /// </summary>
+    internal static T FromStore<T>(Func<X509Certificate2Collection> read, Func<X509Certificate2Collection, T> use)
     {
-        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
-        store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-        var certificates = store.Certificates;
+        var certificates = read();
         try
         {
             return use(certificates);
@@ -191,5 +202,13 @@ public sealed class AppOnlyAuthService
                 certificate.Dispose();
             }
         }
+    }
+
+    /// <summary>The certificates of the current user's personal store (Current User > Personal), read-only.</summary>
+    private static X509Certificate2Collection ReadPersonalStore()
+    {
+        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+        store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+        return store.Certificates;
     }
 }

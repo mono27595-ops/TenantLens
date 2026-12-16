@@ -101,6 +101,18 @@ public sealed class AppOnlyAuthServiceTests
     }
 
     [Fact]
+    public void Select_rejects_a_certificate_that_is_not_valid_yet()
+    {
+        var now = DateTime.Now;
+        using var certificate = CreateInMemory("Tenant Lens", now.AddDays(1), now.AddMonths(6));
+
+        var error = Assert.ThrowsAny<CryptographicException>(() =>
+            AppOnlyAuthService.Select(new X509Certificate2Collection(certificate), certificate.Thumbprint, now, _ => KeyProtection.Tpm));
+
+        Assert.Contains("valid only from", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Select_rejects_a_certificate_whose_key_is_neither_in_the_TPM_nor_kept_by_Windows_Hello()
     {
         var now = DateTime.Now;
@@ -141,6 +153,53 @@ public sealed class AppOnlyAuthServiceTests
 
         Assert.Equal(new[] { "In TPM", "Hello" }, usable.Select(c => c.Subject));
         Assert.Equal(new[] { KeyProtection.Tpm, KeyProtection.WindowsHello }, usable.Select(c => c.Protection));
+    }
+
+    [Fact]
+    public void Usable_leaves_out_certificates_whose_key_is_not_RSA()
+    {
+        var now = DateTime.Now;
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var elliptic = new CertificateRequest("CN=Elliptic", ecdsa, HashAlgorithmName.SHA256).CreateSelfSigned(now.AddDays(-1), now.AddMonths(6));
+        using var rsa = CreateInMemory("RSA", now.AddDays(-1), now.AddMonths(6));
+
+        var usable = AppOnlyAuthService.Usable(new X509Certificate2Collection { elliptic, rsa }, now, _ => KeyProtection.Tpm);
+
+        Assert.Equal(new[] { "RSA" }, usable.Select(c => c.Subject));
+    }
+
+    [Fact]
+    public void FromStore_disposes_the_certificates_it_read_and_the_selected_copy_stays_usable()
+    {
+        var now = DateTime.Now;
+        var other = CreateInMemory("Other", now.AddDays(-1), now.AddMonths(6));
+        var wanted = CreateInMemory("Tenant Lens", now.AddDays(-1), now.AddMonths(6));
+        var thumbprint = wanted.Thumbprint;
+
+        using var selected = AppOnlyAuthService.FromStore(
+            () => new X509Certificate2Collection { other, wanted },
+            certificates => AppOnlyAuthService.Select(certificates, thumbprint, now, _ => KeyProtection.Tpm));
+
+        Assert.Equal(IntPtr.Zero, other.Handle);
+        Assert.Equal(IntPtr.Zero, wanted.Handle);
+        Assert.Equal(thumbprint, selected.Thumbprint);
+        using var key = selected.GetRSAPrivateKey()!;
+        var data = new byte[] { 1, 2, 3 };
+        var signature = key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+        Assert.True(key.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+    }
+
+    [Fact]
+    public void FromStore_disposes_the_certificates_also_when_the_choice_fails()
+    {
+        var now = DateTime.Now;
+        var certificate = CreateInMemory("Tenant Lens", now.AddDays(-1), now.AddMonths(6));
+
+        Assert.ThrowsAny<CryptographicException>(() => AppOnlyAuthService.FromStore(
+            () => new X509Certificate2Collection(certificate),
+            certificates => AppOnlyAuthService.Select(certificates, "EDD475672106EB9C25820B0A0BD17EBB8B914876", now, _ => KeyProtection.Tpm)));
+
+        Assert.Equal(IntPtr.Zero, certificate.Handle);
     }
 
     [Theory]

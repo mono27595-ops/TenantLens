@@ -630,6 +630,7 @@ public sealed partial class MainWindow : Window
     private async Task<bool> ChooseCertificateAsync()
     {
         IReadOnlyList<StoreCertificate> found;
+        string? storeError = null;
         try
         {
             found = AppOnlyAuthService.ListStoreCertificates();
@@ -637,6 +638,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException)
         {
             found = Array.Empty<StoreCertificate>();
+            storeError = "Could not read the Windows certificate store: " + ex.Message.Trim();
         }
 
         var list = new ComboBox { Header = "Certificate in the Windows store", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -663,7 +665,7 @@ public sealed partial class MainWindow : Window
         {
             panel.Children.Add(new TextBlock
             {
-                Text = "Your Windows certificate store has no certificate with its key in the TPM or protected by Windows Hello. The setup guide shows how to get one; then connect again.",
+                Text = storeError ?? "Your Windows certificate store has no certificate with its key in the TPM or protected by Windows Hello. The setup guide shows how to get one; then connect again.",
                 TextWrapping = TextWrapping.Wrap,
                 Style = (Style)Application.Current.Resources["ErrorTextStyle"]
             });
