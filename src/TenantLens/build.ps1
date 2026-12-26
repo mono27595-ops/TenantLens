@@ -1,4 +1,4 @@
-# Builds Tenant Lens as one small file: dist\TenantLens\TenantLens.exe
+# Builds Tenant Lens as one small file: dist\TenantLens\TenantLens.exe, from the repository root
 # .NET only trims apps that bundle the runtime, so this makes a trimmed build
 # first and packs the two large Windows libraries from it into the final .exe.
 # Run it again after every code change: the trimmed files match the code they were made from.
@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 $project = 'TenantLens.csproj'
-$dist = Join-Path $PSScriptRoot 'dist\TenantLens'
+$dist = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\dist\TenantLens'))
 $trimmed = Join-Path ([IO.Path]::GetTempPath()) ('TenantLens-' + [guid]::NewGuid())
 
 function Clear-Release {

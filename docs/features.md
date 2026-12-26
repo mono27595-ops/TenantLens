@@ -131,7 +131,7 @@ The tab reads each of these areas through the Microsoft Graph **beta** API, four
 | Windows updates | Feature update, Quality update (expedite), Quality update policy, Driver update |
 | Enrollment | Autopilot profile, Enrollment configuration, Terms and conditions, Company Portal branding |
 
-The full list is `Areas` in [`Services/IntuneAssignmentService.cs`](../Services/IntuneAssignmentService.cs).
+The full list is `Areas` in [`Services/IntuneAssignmentService.cs`](../src/TenantLens/Services/IntuneAssignmentService.cs).
 
 ### Results
 

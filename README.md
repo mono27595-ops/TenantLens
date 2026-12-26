@@ -86,4 +86,4 @@ If the app closes unexpectedly, the error is saved in `%LOCALAPPDATA%\TenantLens
 
 ## License
 
-Tenant Lens is made by Łukasz "Mono" Gryz and released under the [MIT License](LICENSE).
+Tenant Lens is made by Łukasz "Mono" Gryz and released under the [MIT License](LICENSE). The [privacy policy](PRIVACY.md) says what the app stores and which services it connects to, and the [third-party notices](THIRD-PARTY-NOTICES.md) list the components it uses and their licences.

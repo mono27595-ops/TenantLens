@@ -11,21 +11,22 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Windows App SDK stays at the runtime version winget offers (`winget install -e --id Microsoft.WindowsAppRuntime.2`); a newer one stops the app from starting on machines set up from the README
 
 ## Structure
-- Root: `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, build files
+- Root: `global.json` (stays here so every `dotnet` command finds it), `PRIVACY.md`, `THIRD-PARTY-NOTICES.md`, `licenses/` (licence texts of bundled components), `src/`, `tests/`, `docs/`
+- `src/TenantLens/`: the app project: `TenantLens.csproj`, its `packages.lock.json`, `build.ps1`, `App.xaml(.cs)` (startup, Windows App Runtime base directory for the single-file exe, crash log), `app.manifest`, and the folders below
 - `Views/`: `MainWindow` (all tabs) and `SettingsDialog`; namespace `TenantLens.Views`
 - `Controls/`: `SortableResults` (sortable, resizable result tables), `ColumnResizeHandle`, `MenuTheme`, `ProductPicker`, `ResultIconConverter`; one class per file
 - `Models/`: result row types (`SearchResultItem`, `IntuneAssignmentItem`, `SharePointAccessItem`, `SharePointFolderItem`, `CleanupItem`, `RequestItem`, `HealthCheckItem`)
 - `Services/`: auth, Graph searches (`GraphReader` holds the shared paging and retry code), `RequestsService` (User requests), `SharePointStorageService` (SharePoint storage), `HealthCheckService` (the Tenant check tab, which was called Health check; one partial file per area), `UserCheckService`, `CheckHelpers` (shared by both), `Products` (products the tenant uses, and the permissions each needs), `DnsLookup`, `AppConfig`, `XlsxWriter` (Excel export), `InputText`, `AccessMatcher`
 - `Assets/`: icon and logo; `docs/`: features, project principles, project structure, Entra setup guide and README images
 - `tests/`: xUnit tests (`TenantLens.Tests.csproj`); `Fakes/FakeGraph.cs` stands in for Graph and SharePoint
-- `dist/`, `bin/`, `obj/`, `TestResults/`: build and test output (gitignored)
+- `dist/` and `TestResults/` (root), `bin/` and `obj/` (in each project): build and test output (gitignored)
 
 ## Commands
-- Restore: `dotnet restore`
-- Build: `dotnet build`
-- Run: `dotnet run`
-- Release single-file exe: `./build.ps1` (writes `dist\TenantLens\TenantLens.exe`)
-- Update a package: change its exact `[x.y.z]` version in `TenantLens.csproj`, then `dotnet restore --force-evaluate`
+- Restore: `dotnet restore src/TenantLens`
+- Build: `dotnet build src/TenantLens`
+- Run: `dotnet run --project src/TenantLens`
+- Release single-file exe: `./src/TenantLens/build.ps1` (writes `dist\TenantLens\TenantLens.exe`)
+- Update a package: change its exact `[x.y.z]` version in `src/TenantLens/TenantLens.csproj`, then `dotnet restore src/TenantLens --force-evaluate`
 - Test all: `dotnet test tests`
 - Test one class or test: `dotnet test tests --filter "FullyQualifiedName~InputTextTests"`
 - No linter or formatter config exists
@@ -76,7 +77,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Excel export writes every cell as text so nothing runs as a formula; exports hold tenant data, so the app and docs warn users to store and share them with care
 
 ## Docs and manual testing
-- A change to a feature updates `docs/features.md`, `docs/entra-setup.md` (permissions and setup steps), `docs/project-structure.md` and the README in the same change
+- A change to a feature updates `docs/features.md`, `docs/entra-setup.md` (permissions and setup steps), `docs/project-structure.md` and the README in the same change; a new or changed bundled package or network endpoint also updates `THIRD-PARTY-NOTICES.md` or `PRIVACY.md`
 - Before running the app to test first-start or settings flows, back up `%LOCALAPPDATA%\TenantLens\config.json`, and restore it afterwards
 
 ## Commits

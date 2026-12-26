@@ -1,23 +1,27 @@
 # Project structure
 
-Tenant Lens is one WinUI 3 desktop project (`TenantLens.csproj`) with an xUnit test project next to it. The window and controls sit in `Views/` and `Controls/`. Everything that talks to Microsoft Graph and SharePoint, or reads and writes files, sits in `Services/` and `Models/`, which use no WinUI types, so the tests can compile them on their own.
+Tenant Lens is one WinUI 3 desktop project (`src/TenantLens/TenantLens.csproj`) with an xUnit test project in `tests/`. The window and controls sit in `Views/` and `Controls/`. Everything that talks to Microsoft Graph and SharePoint, or reads and writes files, sits in `Services/` and `Models/`, which use no WinUI types, so the tests can compile them on their own.
 
 ```
 TenantLens/
-├── App.xaml, App.xaml.cs        Startup: points the Windows App Runtime to the single-file .exe's
-│                                unpacked files, opens the main window, writes error.log on a crash
-├── app.manifest                 Windows versions supported and per-monitor DPI awareness
-├── TenantLens.csproj            Project settings and exact package versions
-├── packages.lock.json           Every package version and hash, for all app builds
-├── global.json                  .NET SDK version used to build
-├── build.ps1                    Release build: dist\TenantLens\TenantLens.exe
-├── Views/                       Windows and dialogs
-├── Controls/                    Reusable UI pieces
-├── Models/                      Result rows shown in the tables
-├── Services/                    Sign-in, Graph and SharePoint queries, settings, Excel export
-├── Assets/                      App icon and logo
-├── docs/                        Documentation and README images
+├── src/TenantLens/              The app project
+│   ├── App.xaml, App.xaml.cs    Startup: points the Windows App Runtime to the single-file .exe's
+│   │                            unpacked files, opens the main window, writes error.log on a crash
+│   ├── app.manifest             Windows versions supported and per-monitor DPI awareness
+│   ├── TenantLens.csproj        Project settings and exact package versions
+│   ├── packages.lock.json       Every package version and hash, for all app builds
+│   ├── build.ps1                Release build: dist\TenantLens\TenantLens.exe
+│   ├── Views/                   Windows and dialogs
+│   ├── Controls/                Reusable UI pieces
+│   ├── Models/                  Result rows shown in the tables
+│   ├── Services/                Sign-in, Graph and SharePoint queries, settings, Excel export
+│   └── Assets/                  App icon and logo
 ├── tests/                       Unit tests for Services/ and Models/
+├── docs/                        Documentation and README images
+├── licenses/                    Licence and notice texts of bundled components
+├── global.json                  .NET SDK version used to build (at the root, so every dotnet command finds it)
+├── PRIVACY.md                   What the app stores and which services it connects to
+├── THIRD-PARTY-NOTICES.md       Components the app uses and their licences
 └── .github/workflows/sonar.yml  Tests and SonarQube Cloud analysis on every push and pull request
 ```
 
@@ -87,11 +91,11 @@ TenantLens/
 
 | File | Purpose |
 | --- | --- |
-| `TenantLens.Tests.csproj` | Compiles `Services/` and `Models/` directly, without WinUI. Has its own `packages.lock.json`. |
+| `TenantLens.Tests.csproj` | Compiles `src/TenantLens/Services/` and `src/TenantLens/Models/` directly, without WinUI. Has its own `packages.lock.json`. |
 | `*Tests.cs` | One test class per service, and one for the helpers the checks share. |
 | `Fakes/FakeGraph.cs` | Stands in for Graph and SharePoint, so no test calls a real tenant. |
 | `TempFolder.cs` | A temporary folder per test, so tests never touch the user's real files. |
 
 ## Build output
 
-`bin/`, `obj/`, `dist/` and `TestResults/` are created by builds and test runs. They are not in Git.
+`bin/` and `obj/` (in `src/TenantLens/` and `tests/`), `dist/` and `TestResults/` are created by builds and test runs. They are not in Git.
