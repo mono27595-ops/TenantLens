@@ -30,11 +30,11 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Test all: `dotnet test tests`
 - Test one class or test: `dotnet test tests --filter "FullyQualifiedName~InputTextTests"`
 - No linter or formatter config exists
-- CI: `.github/workflows/sonar.yml` runs the tests on pull requests (GitHub-hosted), and on every push to `master` the tests with coverage and the analysis on the self-hosted SonarQube server, through a self-hosted Windows runner on the local network. Pull requests never run on the self-hosted runner: the repository is public
+- CI: `.github/workflows/tests.yml` runs the tests on GitHub-hosted runners on every push to `master` and on pull requests
 
 ## Tests
 - The test project compiles `Services/` and `Models/` directly (no WinUI), so code there must not use WinUI types
-- SonarQube requires 80% coverage of new code in `Services/` and `Models/`; `Views/`, `Controls/` and `App.xaml.cs` are excluded from coverage
+- New code in `Services/` and `Models/` gets tests; `Views/`, `Controls/` and `App.xaml.cs` need the WinUI runtime and are not unit-tested
 - A service that calls Graph or SharePoint takes an optional `HttpClient`, so tests can pass one built on `FakeGraph`
 - Tests never touch real user files: use `TempFolder`, and the `AppConfig.Load(path)` / `Save(path)` overloads
 

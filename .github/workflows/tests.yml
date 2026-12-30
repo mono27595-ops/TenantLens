@@ -1,0 +1,22 @@
+name: Tests
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Read-only: the workflow only checks out and tests the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      # Locked mode: only the exact package versions in packages.lock.json are used. A failing test fails the run.
+      - name: Test
+        run: dotnet test tests/TenantLens.Tests.csproj -c Release -p:RestoreLockedMode=true
