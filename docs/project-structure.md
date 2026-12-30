@@ -22,7 +22,7 @@ TenantLens/
 ├── global.json                  .NET SDK version used to build (at the root, so every dotnet command finds it)
 ├── PRIVACY.md                   What the app stores and which services it connects to
 ├── THIRD-PARTY-NOTICES.md       Components the app uses and their licences
-└── .github/workflows/sonar.yml  Tests and SonarQube Cloud analysis on every push and pull request
+└── .github/workflows/sonar.yml  Tests on pull requests; tests and SonarQube analysis on every push to master
 ```
 
 ## Views

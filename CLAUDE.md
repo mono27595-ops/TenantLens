@@ -30,7 +30,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Test all: `dotnet test tests`
 - Test one class or test: `dotnet test tests --filter "FullyQualifiedName~InputTextTests"`
 - No linter or formatter config exists
-- CI: `.github/workflows/sonar.yml` runs the tests with coverage, then SonarQube Cloud analysis, on every push to `master` and on pull requests
+- CI: `.github/workflows/sonar.yml` runs the tests on pull requests (GitHub-hosted), and on every push to `master` the tests with coverage and the analysis on the self-hosted SonarQube server, through a self-hosted Windows runner on the local network. Pull requests never run on the self-hosted runner: the repository is public
 
 ## Tests
 - The test project compiles `Services/` and `Models/` directly (no WinUI), so code there must not use WinUI types
