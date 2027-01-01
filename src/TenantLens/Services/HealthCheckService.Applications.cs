@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-
+
 using static TenantLens.Services.CheckHelpers;
 
 namespace TenantLens.Services;
