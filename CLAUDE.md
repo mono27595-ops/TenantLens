@@ -31,6 +31,7 @@ Windows desktop app that lets Microsoft 365 tenant admins look up tenant data (E
 - Test one class or test: `dotnet test tests --filter "FullyQualifiedName~InputTextTests"`
 - No linter or formatter config exists
 - CI: `.github/workflows/tests.yml` runs the tests on GitHub-hosted runners on every push to `master` and on pull requests
+- GitLab CI: `.gitlab-ci.yml` runs the tests with coverage and the SonarQube analysis on every push to `master` on the local GitLab server, through its self-hosted Windows runner
 
 ## Tests
 - The test project compiles `Services/` and `Models/` directly (no WinUI), so code there must not use WinUI types

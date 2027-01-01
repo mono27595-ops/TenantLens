@@ -1,0 +1,19 @@
+# Runs on the self-hosted Windows runner on the local network, which needs Git and the .NET SDK from global.json.
+# CI/CD variables in GitLab: SONAR_TOKEN (masked, protected) and SONAR_HOST_URL.
+sonarqube:
+  tags: [windows]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    # Full history, so SonarQube can tell which lines are new.
+    GIT_DEPTH: "0"
+  script:
+    # Runs before the analysis starts, so the test project is not analyzed as app code. A failing test fails the job.
+    - dotnet test tests/TenantLens.Tests.csproj -c Release -p:RestoreLockedMode=true --results-directory TestResults --collect "XPlat Code Coverage;Format=opencover;IncludeTestAssembly=true"
+    # A fixed version: the scanner gets the Sonar token, so a new release must not be picked up unreviewed.
+    - dotnet tool update dotnet-sonarscanner --version 12.1.0 --tool-path "$env:TEMP\sonarscanner"
+    # The window, dialogs and table controls need the WinUI runtime and are not unit-tested, so coverage leaves them out.
+    - '& "$env:TEMP\sonarscanner\dotnet-sonarscanner" begin /k:"TenantLens" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="$env:SONAR_HOST_URL" /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" /d:sonar.coverage.exclusions="src/TenantLens/Views/**,src/TenantLens/Controls/**,src/TenantLens/App.xaml.cs"'
+    # Locked mode: only the exact package versions in packages.lock.json are used.
+    - dotnet build src/TenantLens/TenantLens.csproj -c Release -p:Platform=x64 -p:RestoreLockedMode=true
+    - '& "$env:TEMP\sonarscanner\dotnet-sonarscanner" end /d:sonar.token="$env:SONAR_TOKEN"'
